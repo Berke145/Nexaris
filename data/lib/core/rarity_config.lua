@@ -21,7 +21,7 @@ Rarity.TIER_INFO = {
         name = "Common",
         color = "#CCCCCC",
         colorCode = 129, -- White / Default
-        maxSlots = 0,
+        maxSlots = 1,
         canAwaken = false,
         prefix = ""
     },
@@ -45,7 +45,7 @@ Rarity.TIER_INFO = {
         name = "Epic",
         color = "#9B59B6",
         colorCode = 84, -- Purple / Violet
-        maxSlots = 3,
+        maxSlots = 2,
         canAwaken = false,
         prefix = "[Epic]"
     },
@@ -53,7 +53,7 @@ Rarity.TIER_INFO = {
         name = "Legendary",
         color = "#E67E22",
         colorCode = 198, -- Orange / Gold
-        maxSlots = 4,
+        maxSlots = 3,
         canAwaken = true,
         nextTier = Rarity.TIERS.MYTHIC,
         downgradeTier = Rarity.TIERS.EPIC,
@@ -63,7 +63,7 @@ Rarity.TIER_INFO = {
         name = "Mythic",
         color = "#E74C3C",
         colorCode = 180, -- Crimson Red
-        maxSlots = 5,
+        maxSlots = 3,
         canAwaken = true,
         nextTier = Rarity.TIERS.ETERNAL,
         downgradeTier = Rarity.TIERS.LEGENDARY,
@@ -73,23 +73,15 @@ Rarity.TIER_INFO = {
         name = "Eternal",
         color = "#00FFFF",
         colorCode = 71, -- Cyan / Cosmic
-        maxSlots = 6,
+        maxSlots = 4,
         canAwaken = false,
         prefix = "[Eternal]"
     },
 }
 
--- Currency & Materials: Essences (Configurable Item IDs)
--- No conversion between tiers is allowed.
-Rarity.ESSENCE_ITEMS = {
-    [Rarity.TIERS.COMMON]    = { itemId = 3038, name = "Common Essence" },    -- green gem ID placeholder
-    [Rarity.TIERS.UNCOMMON]  = { itemId = 3037, name = "Uncommon Essence" },  -- yellow gem
-    [Rarity.TIERS.RARE]      = { itemId = 3041, name = "Rare Essence" },      -- blue gem
-    [Rarity.TIERS.EPIC]      = { itemId = 3036, name = "Epic Essence" },      -- violet gem
-    [Rarity.TIERS.LEGENDARY] = { itemId = 3039, name = "Legendary Essence" }, -- red gem
-    [Rarity.TIERS.MYTHIC]    = { itemId = 3042, name = "Mythic Essence" },    -- magic sulphur
-    [Rarity.TIERS.ETERNAL]   = { itemId = 942,  name = "Eternal Essence" },   -- flawless ice crystal
-}
+-- Shared Rarity Forge material. Every progression step uses the same normal item.
+Rarity.ESSENCE_ITEM_ID = 11658
+Rarity.ESSENCE_NAME = "Magical Dust"
 
 -- Protection Material for Awakening (Prevent downgrade on failure)
 Rarity.PROTECTION_MATERIAL = {
@@ -217,6 +209,84 @@ Rarity.BONUS_DEFINITIONS = {
             [Rarity.TIERS.ETERNAL]   = { min = 10, max = 15 },
         }
     },
+    ["momentum"] = {
+        name = "Momentum",
+        format = "Momentum: +%d%%",
+        categories = { "helmet" },
+        ranges = {
+            [Rarity.TIERS.UNCOMMON]  = { min = 1,  max = 2 },
+            [Rarity.TIERS.RARE]      = { min = 2,  max = 3 },
+            [Rarity.TIERS.EPIC]      = { min = 3,  max = 5 },
+            [Rarity.TIERS.LEGENDARY] = { min = 5,  max = 8 },
+            [Rarity.TIERS.MYTHIC]    = { min = 8,  max = 12 },
+            [Rarity.TIERS.ETERNAL]   = { min = 13, max = 18 },
+        }
+    },
+    ["dodge"] = {
+        name = "Dodge",
+        format = "Dodge: +%d%%",
+        categories = { "armor" },
+        ranges = {
+            [Rarity.TIERS.UNCOMMON]  = { min = 1,  max = 2 },
+            [Rarity.TIERS.RARE]      = { min = 2,  max = 3 },
+            [Rarity.TIERS.EPIC]      = { min = 3,  max = 5 },
+            [Rarity.TIERS.LEGENDARY] = { min = 5,  max = 8 },
+            [Rarity.TIERS.MYTHIC]    = { min = 8,  max = 12 },
+            [Rarity.TIERS.ETERNAL]   = { min = 13, max = 18 },
+        }
+    },
+    ["fatal"] = {
+        name = "Fatal",
+        format = "Fatal: +%d%%",
+        categories = { "weapon" },
+        ranges = {
+            [Rarity.TIERS.UNCOMMON]  = { min = 1,  max = 2 },
+            [Rarity.TIERS.RARE]      = { min = 2,  max = 3 },
+            [Rarity.TIERS.EPIC]      = { min = 3,  max = 5 },
+            [Rarity.TIERS.LEGENDARY] = { min = 5,  max = 8 },
+            [Rarity.TIERS.MYTHIC]    = { min = 8,  max = 12 },
+            [Rarity.TIERS.ETERNAL]   = { min = 13, max = 18 },
+        }
+    },
+    ["attack_speed_percent"] = {
+        name = "Attack Speed",
+        format = "Attack Speed: +%d%%",
+        categories = { "weapon" },
+        ranges = {
+            [Rarity.TIERS.UNCOMMON]  = { min = 1,  max = 2 },
+            [Rarity.TIERS.RARE]      = { min = 2,  max = 3 },
+            [Rarity.TIERS.EPIC]      = { min = 3,  max = 5 },
+            [Rarity.TIERS.LEGENDARY] = { min = 5,  max = 8 },
+            [Rarity.TIERS.MYTHIC]    = { min = 8,  max = 12 },
+            [Rarity.TIERS.ETERNAL]   = { min = 13, max = 18 },
+        }
+    },
+    ["magic_damage"] = {
+        name = "Magic Damage",
+        format = "Magic Damage: +%d%%",
+        categories = { "wand" },
+        ranges = {
+            [Rarity.TIERS.UNCOMMON]  = { min = 1,  max = 2 },
+            [Rarity.TIERS.RARE]      = { min = 2,  max = 3 },
+            [Rarity.TIERS.EPIC]      = { min = 3,  max = 5 },
+            [Rarity.TIERS.LEGENDARY] = { min = 5,  max = 8 },
+            [Rarity.TIERS.MYTHIC]   = { min = 8,  max = 12 },
+            [Rarity.TIERS.ETERNAL]  = { min = 13, max = 18 },
+        }
+    },
+    ["transcendence"] = {
+        name = "Transcendence",
+        format = "Transcendence: +%d%%",
+        categories = { "legs" },
+        ranges = {
+            [Rarity.TIERS.UNCOMMON]  = { min = 1,  max = 2 },
+            [Rarity.TIERS.RARE]      = { min = 2,  max = 3 },
+            [Rarity.TIERS.EPIC]      = { min = 3,  max = 5 },
+            [Rarity.TIERS.LEGENDARY] = { min = 5,  max = 8 },
+            [Rarity.TIERS.MYTHIC]    = { min = 8,  max = 12 },
+            [Rarity.TIERS.ETERNAL]   = { min = 80, max = 90 },
+        }
+    },
     ["bonus_speed"] = {
         name = "Speed",
         format = "Speed: +%d",
@@ -289,6 +359,10 @@ Rarity.LOOT_CONFIG = {
     -- Minimum PowerScore required for a monster to even attempt rarity rolls
     MIN_SCORE_FOR_RARITY = 80,
 
+    -- Additional PowerScore for boosted encounters (normal bosses get no bonus).
+    BOOSTED_BOSS_SCORE_BONUS = 3000,
+    BOOSTED_CREATURE_SCORE_BONUS = 500,
+
     -- PowerScore Tier Caps: A monster cannot drop higher than its cap.
     CAPS = {
         { maxScore = 300,   maxTier = Rarity.TIERS.UNCOMMON },
@@ -299,27 +373,19 @@ Rarity.LOOT_CONFIG = {
         -- Eternal is never rolled directly from normal monsters
     },
 
-    -- Boss PowerScore Bonuses
-    BOSS_WEIGHTS = {
-        DEFAULT = 1500,
-        BOOSTED_BOSS = 3000,
-        NEMESIS = 5000,
-        ARCHFOE = 3000,
-        BANE = 1000,
+    -- Total rarity chance per eligible equipment roll. Tier weights only choose
+    -- which rarity is granted after this roll succeeds.
+    TOTAL_RARITY_CHANCE = 3,
+    TIER_WEIGHT_CONFIG = {
+        [Rarity.TIERS.UNCOMMON]  = { weight = 16, referenceScore = 300 },
+        [Rarity.TIERS.RARE]      = { weight = 8,  referenceScore = 1200 },
+        [Rarity.TIERS.EPIC]      = { weight = 4,  referenceScore = 3500 },
+        [Rarity.TIERS.LEGENDARY] = { weight = 2,  referenceScore = 8000 },
+        [Rarity.TIERS.MYTHIC]    = { weight = 1,  referenceScore = 15000 },
     },
 
-    -- Base chance dividers (Calculated as: chance = powerScore / divider)
-    -- Lower divider = higher drop chance.
-    TIER_CHANCE_DIVIDERS = {
-        [Rarity.TIERS.UNCOMMON]  = 40,    -- e.g. Score 800 -> 20%
-        [Rarity.TIERS.RARE]      = 120,   -- e.g. Score 1200 -> 10%
-        [Rarity.TIERS.EPIC]      = 400,   -- e.g. Score 2000 -> 5%
-        [Rarity.TIERS.LEGENDARY] = 1500,  -- e.g. Score 8000 -> 5.3%
-        [Rarity.TIERS.MYTHIC]    = 8000,  -- e.g. Score 15000 -> 1.8%
-    },
-
-    -- Test switch: When true, EVERY dropped equipment is 100% guaranteed to be a Rarity item!
-    FORCE_DROP_TEST = true,
+    -- Test switch: Set false for standard live drop rates
+    FORCE_DROP_TEST = false,
 
     -- Global drop rate multiplier (1.0 = standard, 2.0 = double drop rate, etc.)
     CHANCE_MULTIPLIER = 1.0,
@@ -332,30 +398,89 @@ Rarity.LOOT_CONFIG = {
     },
 }
 
--- Salvage Configuration
-Rarity.SALVAGE_CONFIG = {
-    -- Amount of essences yielded by tier
-    YIELDS = {
-        [Rarity.TIERS.COMMON]    = { min = 1, max = 2 },
-        [Rarity.TIERS.UNCOMMON]  = { min = 1, max = 3 },
-        [Rarity.TIERS.RARE]      = { min = 2, max = 4 },
-        [Rarity.TIERS.EPIC]      = { min = 3, max = 5 },
-        [Rarity.TIERS.LEGENDARY] = { min = 4, max = 8 },
-        [Rarity.TIERS.MYTHIC]    = { min = 6, max = 12 },
-        [Rarity.TIERS.ETERNAL]   = { min = 10, max = 20 },
+-- Centralized Forge Economy Configuration
+Rarity.FORGE_CONFIG = {
+    -- 1. Salvage System Configuration
+    SALVAGE = {
+        YIELDS = {
+            [Rarity.TIERS.COMMON]    = { min = 1, max = 2 },
+            [Rarity.TIERS.UNCOMMON]  = { min = 1, max = 3 },
+            [Rarity.TIERS.RARE]      = { min = 2, max = 4 },
+            [Rarity.TIERS.EPIC]      = { min = 3, max = 5 },
+            [Rarity.TIERS.LEGENDARY] = { min = 4, max = 8 },
+            [Rarity.TIERS.MYTHIC]    = { min = 6, max = 12 },
+            [Rarity.TIERS.ETERNAL]   = { min = 10, max = 20 },
+        },
+        CATEGORY_MULTIPLIERS = {
+            ["armor"]   = 1.5,
+            ["legs"]    = 1.3,
+            ["weapon"]  = 1.25,
+            ["shield"]  = 1.2,
+            ["helmet"]  = 1.0,
+            ["boots"]   = 1.0,
+            ["jewelry"] = 0.8,
+            ["necklace"]= 0.8,
+            ["ring"]    = 0.8,
+        },
     },
-    -- Multiplier based on item slot (heavier items yield more)
-    SLOT_MULTIPLIERS = {
-        ["armor"]   = 1.5,
-        ["legs"]    = 1.3,
-        ["weapon"]  = 1.2,
-        ["shield"]  = 1.2,
-        ["helmet"]  = 1.0,
-        ["boots"]   = 1.0,
-        ["necklace"]= 0.8,
-        ["ring"]    = 0.8,
-    }
+
+    -- 2. Craft System Configuration (Advance one rarity progression step)
+    CRAFT = {
+        NORMAL_SUCCESS_CHANCE = 50,
+        ENHANCED_ENABLED = true,
+        ENHANCED_SUCCESS_CHANCE = 65,
+        TRANSITIONS = {
+            [Rarity.TIERS.COMMON]    = { ESSENCE_COST = 10,  ENHANCED_GOLD_COST = 5000 },
+            [Rarity.TIERS.UNCOMMON]  = { ESSENCE_COST = 25,  ENHANCED_GOLD_COST = 15000 },
+            [Rarity.TIERS.RARE]      = { ESSENCE_COST = 50,  ENHANCED_GOLD_COST = 35000 },
+            [Rarity.TIERS.EPIC]      = { ESSENCE_COST = 100, ENHANCED_GOLD_COST = 75000 },
+            [Rarity.TIERS.LEGENDARY] = { ESSENCE_COST = 200, ENHANCED_GOLD_COST = 150000 },
+            [Rarity.TIERS.MYTHIC]    = { ESSENCE_COST = 400, ENHANCED_GOLD_COST = 300000 },
+            [Rarity.TIERS.ETERNAL]   = { ESSENCE_COST = 800, ENHANCED_GOLD_COST = 600000 },
+        },
+    },
+
+    -- 3. Roll System Configuration (Reroll Rarity Bonuses, Gold Only, NO Essence)
+    ROLL = {
+        GOLD_COSTS = {
+            [Rarity.TIERS.UNCOMMON]  = 5000,
+            [Rarity.TIERS.RARE]      = 25000,
+            [Rarity.TIERS.EPIC]      = 100000,
+            [Rarity.TIERS.LEGENDARY] = 500000,
+            [Rarity.TIERS.MYTHIC]    = 2500000,
+            [Rarity.TIERS.ETERNAL]   = 10000000,
+        },
+    },
+
+    -- 4. Transfer System Configuration (Move Rarity to Another Item)
+    TRANSFER = {
+        COSTS = {
+            [Rarity.TIERS.UNCOMMON]  = { gold = 15000,    essence = 3 },
+            [Rarity.TIERS.RARE]      = { gold = 75000,    essence = 8 },
+            [Rarity.TIERS.EPIC]      = { gold = 300000,   essence = 20 },
+            [Rarity.TIERS.LEGENDARY] = { gold = 1500000,  essence = 50 },
+            [Rarity.TIERS.MYTHIC]    = { gold = 6000000,  essence = 120 },
+            [Rarity.TIERS.ETERNAL]   = { gold = 25000000, essence = 300 },
+        },
+        REQUIRE_SAME_CATEGORY = true, -- Equipment must share category (e.g. weapon -> weapon)
+    },
+
+    -- 5. Essence Fusion System Configuration (Combine Lower-Tier into Next Tier)
+    FUSION = {
+        DEFAULT_RATIO = 10,
+        TIER_CONFIG = {
+            [Rarity.TIERS.COMMON]    = { ratio = 10, targetTier = Rarity.TIERS.UNCOMMON,  goldCost = 1000 },
+            [Rarity.TIERS.UNCOMMON]  = { ratio = 10, targetTier = Rarity.TIERS.RARE,      goldCost = 5000 },
+            [Rarity.TIERS.RARE]      = { ratio = 10, targetTier = Rarity.TIERS.EPIC,      goldCost = 25000 },
+            [Rarity.TIERS.EPIC]      = { ratio = 10, targetTier = Rarity.TIERS.LEGENDARY, goldCost = 100000 },
+            [Rarity.TIERS.LEGENDARY] = { ratio = 10, targetTier = Rarity.TIERS.MYTHIC,    goldCost = 500000 },
+            [Rarity.TIERS.MYTHIC]    = { ratio = 10, targetTier = Rarity.TIERS.ETERNAL,   goldCost = 2500000 },
+        },
+    },
 }
+
+-- Backward compatibility alias
+Rarity.SALVAGE_CONFIG = Rarity.FORGE_CONFIG.SALVAGE
 
 -- Random Roll Configuration
 Rarity.RANDOM_ROLL_CONFIG = {

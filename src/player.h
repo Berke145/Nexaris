@@ -172,7 +172,8 @@ inline constexpr int32_t PLAYER_MIN_SPEED = 10;
 inline constexpr int32_t PLAYER_MAX_BLESSINGS = 8;
 
 inline constexpr int32_t AVATAR_TIMER_STORAGE = 50099;
-inline constexpr int32_t AVATAR_DAMAGE_REDUCTION_PERCENT = 10;
+inline constexpr int32_t RARITY_TRANSCENDENCE_TIMER_STORAGE = 50103;
+inline constexpr int32_t AVATAR_DAMAGE_REDUCTION_PERCENT = 15;
 inline constexpr int32_t DUAL_WIELD_DAMAGE_BOOST_STORAGE = 50001;
 
 class Spell;
@@ -655,7 +656,28 @@ public:
 
 	bool isAvatarActive() const {
 		auto val = getStorageValue(AVATAR_TIMER_STORAGE);
-		return val.has_value() && val.value() > static_cast<int64_t>(OTSYS_TIME());
+		if (!val) {
+			return false;
+		}
+
+		const int64_t now = OTSYS_TIME();
+		if (*val > now + 30000) {
+			// Avatar spell scripts historically store wall-clock milliseconds, while
+			// OTSYS_TIME is process-relative. Trust their timed conditions instead.
+			return hasCondition(CONDITION_ATTRIBUTES, 264) || hasCondition(CONDITION_ATTRIBUTES, 265) ||
+			       hasCondition(CONDITION_ATTRIBUTES, 266) || hasCondition(CONDITION_ATTRIBUTES, 267) ||
+			       hasCondition(CONDITION_ATTRIBUTES, 9002);
+		}
+		return *val > now;
+	}
+	bool isRarityTranscendenceActive() const {
+		auto val = getStorageValue(RARITY_TRANSCENDENCE_TIMER_STORAGE);
+		if (!val) {
+			return false;
+		}
+
+		const int64_t now = OTSYS_TIME();
+		return *val > now && *val <= now + 7000;
 	}
 
 	PlayerSex_t getSex() const { return sex; }

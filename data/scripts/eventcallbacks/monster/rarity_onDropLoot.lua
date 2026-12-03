@@ -3,40 +3,26 @@
     Calculates monster PowerScore, enforces tier gating, and assigns rarity to eligible corpse loot.
 ]]
 
--- Calculates monster PowerScore based on level, max HP, boss status, and location
+-- Calculates monster PowerScore from max HP plus configured boosted encounter bonuses.
 local function calculateMonsterPowerScore(monster)
     if not monster or not monster:isMonster() then
         return 0
     end
 
-    local maxHp = monster:getMaxHealth() or 100
-
-    local mLevel = 1
-    if monster.getLevel then
-        mLevel = monster:getLevel() or 1
+    local score = monster:getMaxHealth() or 100
+    local mType = monster:getType()
+    if not mType then
+        return score
     end
 
-    -- Base score is monster's max HP + (level * 10)
-    local score = maxHp + (mLevel * 10)
+    local raceId = mType.raceId and mType:raceId() or 0
+    if CustomBosstiary and CustomBosstiary.isBoostedBoss and CustomBosstiary.isBoostedBoss(raceId) then
+        score = score + (Rarity.LOOT_CONFIG.BOOSTED_BOSS_SCORE_BONUS or 0)
+    end
 
-    local mType = monster:getType()
-    if mType then
-        -- Boss / Reward Boss status evaluation
-        local isBoss = (mType.isBoss and mType:isBoss()) or (mType.isRewardBoss and mType:isRewardBoss())
-        if isBoss then
-            score = score + Rarity.LOOT_CONFIG.BOSS_WEIGHTS.DEFAULT
-        end
-
-        local raceId = mType.raceId and mType:raceId() or 0
-        if CustomBosstiary and CustomBosstiary.isBoostedBoss and CustomBosstiary.isBoostedBoss(raceId) then
-            score = score + Rarity.LOOT_CONFIG.BOSS_WEIGHTS.BOOSTED_BOSS
-        end
-
-        -- Boosted creature check
-        local boostedCreature = Game.getBoostedCreature and Game.getBoostedCreature()
-        if boostedCreature and boostedCreature:lower() == mType:getName():lower() then
-            score = score + 500
-        end
+    local boostedCreature = Game.getBoostedCreature and Game.getBoostedCreature()
+    if boostedCreature and boostedCreature:lower() == mType:getName():lower() then
+        score = score + (Rarity.LOOT_CONFIG.BOOSTED_CREATURE_SCORE_BONUS or 0)
     end
 
     return score
@@ -83,20 +69,37 @@ local function rollRarityTier(score, rolledSoFar, maxAllowed)
         multiplier = multiplier * (dimMult ^ rolledSoFar)
     end
 
-    -- Roll from highest possible down to Uncommon
-    for tier = capTier, Rarity.TIERS.UNCOMMON, -1 do
-        local divider = Rarity.LOOT_CONFIG.TIER_CHANCE_DIVIDERS[tier]
-        if divider then
-            -- chance in percent = (score / divider) * multiplier
-            local chancePercent = math.min(100, (score / divider) * multiplier)
-            local roll = math.random(1, 10000) / 100
-            if roll <= chancePercent then
-                return tier
+    local totalChance = math.min(100, (Rarity.LOOT_CONFIG.TOTAL_RARITY_CHANCE or 3) * multiplier)
+    if math.random(1, 10000) / 100 > totalChance then
+        return Rarity.TIERS.COMMON
+    end
+
+    -- Once rarity succeeds, choose a tier by relative weights, respecting the score cap.
+    local candidates = {}
+    local totalWeight = 0
+    for tier = Rarity.TIERS.UNCOMMON, capTier do
+        local weightConfig = Rarity.LOOT_CONFIG.TIER_WEIGHT_CONFIG[tier]
+        if weightConfig and weightConfig.referenceScore > 0 then
+            local weight = weightConfig.weight * math.min(1, score / weightConfig.referenceScore)
+            if weight > 0 then
+                totalWeight = totalWeight + weight
+                candidates[#candidates + 1] = { tier = tier, cumulativeWeight = totalWeight }
             end
         end
     end
 
-    return Rarity.TIERS.COMMON
+    if totalWeight <= 0 then
+        return Rarity.TIERS.COMMON
+    end
+
+    local tierRoll = math.random() * totalWeight
+    for _, candidate in ipairs(candidates) do
+        if tierRoll <= candidate.cumulativeWeight then
+            return candidate.tier
+        end
+    end
+
+    return candidates[#candidates].tier
 end
 Rarity.rollRarityTier = rollRarityTier
 

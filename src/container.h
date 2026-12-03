@@ -81,7 +81,7 @@ public:
 	size_t size(const bool recursive = false) const;
 	bool empty() const { return itemlist.empty(); }
 	uint32_t capacity() const { return maxSize; }
-	bool hasPagination() const { return pagination; }
+	bool hasPagination() const { return pagination || getID() == ITEM_LOOT_POUCH; }
 	uint32_t getAmmoCount() const { return ammoCount; }
 
 	ContainerIterator iterator() const;

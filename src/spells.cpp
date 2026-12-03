@@ -86,6 +86,35 @@ bool spellsIsFamiliarSpell(std::string_view name)
 	return name.find("Familiar") != std::string_view::npos || name.find("familiar") != std::string_view::npos;
 }
 
+double getRarityHelmetMomentumChance(const Item* helmet)
+{
+	if (!helmet) {
+		return 0.0;
+	}
+
+	double chance = 0.0;
+	for (uint8_t slot = 1; slot <= 6; ++slot) {
+		const auto* bonusId = helmet->getCustomAttribute("rarity_bonus_" + std::to_string(slot) + "_id");
+		const auto* bonusValue = helmet->getCustomAttribute("rarity_bonus_" + std::to_string(slot) + "_val");
+		if (!bonusId || !bonusValue) {
+			continue;
+		}
+
+		const auto* id = std::get_if<std::string>(&bonusId->value);
+		if (!id || *id != "momentum") {
+			continue;
+		}
+
+		if (const auto* intValue = std::get_if<int64_t>(&bonusValue->value)) {
+			chance += static_cast<double>(*intValue);
+		} else if (const auto* doubleValue = std::get_if<double>(&bonusValue->value)) {
+			chance += *doubleValue;
+		}
+	}
+
+	return std::clamp(chance, 0.0, 100.0);
+}
+
 int32_t saturatingAdd(int32_t value, int64_t increase)
 {
 	return static_cast<int32_t>(std::clamp<int64_t>(static_cast<int64_t>(value) + increase,
@@ -847,8 +876,11 @@ void Spell::postCastSpell(Player* player, bool finishedCast /*= true*/, bool pay
                 calculateAugmentSpellSecondaryGroupCooldownReduction(player);
 
             Item* helmet = player->getInventoryItem(CONST_SLOT_HEAD);
-            if (helmet && helmet->getTier() > 0) {
-                double momentumChance = helmet->getMomentumChance();
+            if (helmet) {
+                double momentumChance = getRarityHelmetMomentumChance(helmet);
+                if (helmet->getTier() > 0) {
+                    momentumChance += helmet->getMomentumChance();
+                }
 
                 Item* boots = player->getInventoryItem(CONST_SLOT_FEET);
                 if (boots && boots->getTier() > 0) {

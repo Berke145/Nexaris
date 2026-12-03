@@ -4065,6 +4065,26 @@ uint32_t Player::getEquipmentAttackSpeedPercent() const
 		if (item && isItemAbilityEnabled(inventorySlot)) {
 			total = std::min<uint64_t>(total + item->getAttackSpeedPercent(),
 			                           std::numeric_limits<uint32_t>::max());
+			for (uint8_t bonusSlot = 1; bonusSlot <= 6; ++bonusSlot) {
+				const auto* bonusId = item->getCustomAttribute("rarity_bonus_" + std::to_string(bonusSlot) + "_id");
+				const auto* bonusValue = item->getCustomAttribute("rarity_bonus_" + std::to_string(bonusSlot) + "_val");
+				if (!bonusId || !bonusValue) {
+					continue;
+				}
+
+				const auto* id = std::get_if<std::string>(&bonusId->value);
+				if (!id || *id != "attack_speed_percent") {
+					continue;
+				}
+
+				uint64_t bonusPercent = 0;
+				if (const auto* intValue = std::get_if<int64_t>(&bonusValue->value)) {
+					bonusPercent = *intValue > 0 ? static_cast<uint64_t>(*intValue) : 0;
+				} else if (const auto* doubleValue = std::get_if<double>(&bonusValue->value)) {
+					bonusPercent = *doubleValue > 0 ? static_cast<uint64_t>(*doubleValue) : 0;
+				}
+				total = std::min<uint64_t>(total + bonusPercent, std::numeric_limits<uint32_t>::max());
+			}
 		}
 	}
 	return static_cast<uint32_t>(total);
@@ -7841,7 +7861,7 @@ void Player::lootCorpse(Container* container)
 		return;
 	}
 
-	if (!autolootConfig.enabled) {
+	if (!ConfigManager::getBoolean(ConfigManager::AUTOLOOT_ENABLED) || !autolootConfig.enabled) {
 		return;
 	}
 
@@ -7877,6 +7897,7 @@ void Player::lootCorpse(Container* container)
 	std::unordered_set<Item*> queuedMoneyItems;
 	bool missingGoldPouchMessageSent = false;
 	bool skipCoinMessageSent = false;
+	uint32_t itemsLootedCount = 0;
 
 	auto isPendingLoot = [&](const Item* item) {
 		if (!item || item->isRemoved() || container->isRemoved() || isRemoved()) {
@@ -7921,6 +7942,7 @@ void Player::lootCorpse(Container* container)
 		ret = g_game.internalMoveItem(item->getParent(), primaryDestination, INDEX_WHEREEVER, item,
 		                                          item->getItemCount(), nullptr);
 		if (ret == RETURNVALUE_NOERROR) {
+			++itemsLootedCount;
 			return true;
 		}
 		if (ret == RETURNVALUE_NOTENOUGHCAPACITY) {
@@ -7940,6 +7962,7 @@ void Player::lootCorpse(Container* container)
 				} else {
 					sendTextMessage(MESSAGE_STATUS_SMALL, "Your containers are full. Item sent to store inbox.");
 				}
+				++itemsLootedCount;
 				return true;
 			}
 			if (ret == RETURNVALUE_NOTENOUGHCAPACITY) {
@@ -7962,6 +7985,7 @@ void Player::lootCorpse(Container* container)
 			ret = g_game.internalMoveItem(item->getParent(), backpack, INDEX_WHEREEVER, item, item->getItemCount(), nullptr);
 			if (ret == RETURNVALUE_NOERROR) {
 				sendTextMessage(MESSAGE_STATUS_SMALL, "Your store inbox is full. Item sent to backpack.");
+				++itemsLootedCount;
 				return true;
 			}
 			if (ret == RETURNVALUE_NOTENOUGHCAPACITY) {
@@ -8042,6 +8066,12 @@ void Player::lootCorpse(Container* container)
 	if (totalDepositValue > 0) {
 		setBankBalance(bankBalance + totalDepositValue);
 		sendTextMessage(MESSAGE_STATUS_CONSOLE_BLUE, fmt::format("AutoLoot: Deposited {:d} gold to your bank account.", totalDepositValue));
+	}
+
+	if (itemsLootedCount > 0) {
+		sendTextMessage(MESSAGE_STATUS_SMALL,
+		                fmt::format("You looted {:d} item{:s}.", itemsLootedCount,
+		                            itemsLootedCount == 1 ? "" : "s"));
 	}
 }
 
@@ -8188,7 +8218,9 @@ void Player::setQuickLootFallbackToMainContainer(bool fallback)
 bool Player::isQuickLootAutoEnabled() const
 {
 	auto settings = KVStore::getInstance().scoped("player")->scoped(fmt::format("{}", getGUID()))->scoped("settings");
-	const auto value = settings->get("quickLoot", true);
+	// Read the in-memory KV value when available. forceLoad=true bypasses a
+	// freshly changed value from !quickloot on/off and can resurrect the old DB state.
+	const auto value = settings->get("quickLoot");
 	return value.has_value() && value->get<BooleanType>();
 }
 
@@ -8430,6 +8462,9 @@ uint16_t Player::getManagedLootContainerId(ObjectCategory_t category, bool isLoo
 
 	if (containerId == 0 && category != OBJECTCATEGORY_DEFAULT) {
 		return getManagedLootContainerId(OBJECTCATEGORY_DEFAULT, isLootContainer);
+	}
+	if (containerId == 0 && category == OBJECTCATEGORY_DEFAULT && isLootContainer) {
+		return ITEM_LOOT_POUCH;
 	}
 	return containerId;
 }

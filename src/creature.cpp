@@ -915,8 +915,6 @@ bool Creature::dropCorpse(Creature* lastHitCreature, Creature* mostDamageCreatur
 							if (canAutoQuickLootCorpse) {
 								if (corpseOwner->isQuickLootAutoEnabled()) {
 									g_game.playerQuickLootCorpse(corpseOwner->getID(), corpseContainer);
-								} else {
-									corpseOwner->lootCorpse(corpseContainer);
 								}
 							}
 						} else if (canAutoQuickLootCorpse) {
@@ -1066,6 +1064,35 @@ BlockType_t Creature::blockHit(const std::shared_ptr<Creature>& attacker, Combat
 				const uint16_t boostPercent = item->getBoostPercent(combatType);
 				if (boostPercent != 0) {
 					damage += std::round(damage * (boostPercent / 100.));
+				}
+
+				// Rarity Magic Damage is available on wands/rods and boosts elemental damage.
+				if (item->getWeaponType() == WEAPON_WAND &&
+				    (combatType == COMBAT_ENERGYDAMAGE || combatType == COMBAT_FIREDAMAGE ||
+				     combatType == COMBAT_EARTHDAMAGE || combatType == COMBAT_ICEDAMAGE ||
+				     combatType == COMBAT_HOLYDAMAGE || combatType == COMBAT_DEATHDAMAGE)) {
+					for (uint8_t bonusSlot = 1; bonusSlot <= 6; ++bonusSlot) {
+						const auto* bonusId = item->getCustomAttribute("rarity_bonus_" + std::to_string(bonusSlot) + "_id");
+						const auto* bonusValue = item->getCustomAttribute("rarity_bonus_" + std::to_string(bonusSlot) + "_val");
+						if (!bonusId || !bonusValue) {
+							continue;
+						}
+
+						const auto* id = std::get_if<std::string>(&bonusId->value);
+						if (!id || *id != "magic_damage") {
+							continue;
+						}
+
+						double magicDamagePercent = 0.0;
+						if (const auto* intValue = std::get_if<int64_t>(&bonusValue->value)) {
+							magicDamagePercent = static_cast<double>(*intValue);
+						} else if (const auto* doubleValue = std::get_if<double>(&bonusValue->value)) {
+							magicDamagePercent = *doubleValue;
+						}
+						if (magicDamagePercent > 0.0) {
+							damage += std::round(damage * (magicDamagePercent / 100.0));
+						}
+					}
 				}
 			}
 		}

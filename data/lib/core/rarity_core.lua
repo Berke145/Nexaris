@@ -53,6 +53,10 @@ function Rarity.getItemCategory(item)
     end
 
     local weaponType = itemType:getWeaponType()
+    if weaponType == WEAPON_WAND then
+        return "wand"
+    end
+
     if weaponType and weaponType ~= WEAPON_NONE and weaponType ~= WEAPON_SHIELD then
         return "weapon"
     end
@@ -159,6 +163,7 @@ function Rarity.getBonuses(item)
 
     return bonuses
 end
+Rarity.getItemAffixes = Rarity.getBonuses
 
 -- Sets a bonus into a specific slot index
 function Rarity.setBonus(item, slotIndex, bonusId, bonusVal)
@@ -223,7 +228,8 @@ function Rarity.rollBonusForCategory(category, tier, excludeBonusIds)
         if not excludeBonusIds[bonusId] then
             local categoryMatch = false
             for _, cat in ipairs(def.categories) do
-                if cat == category or (cat == "jewelry" and (category == "necklace" or category == "ring" or category == "jewelry")) then
+                if cat == category or (cat == "weapon" and category == "wand") or
+                    (cat == "jewelry" and (category == "necklace" or category == "ring" or category == "jewelry")) then
                     categoryMatch = true
                     break
                 end
@@ -384,25 +390,22 @@ function Rarity.salvageItem(player, item)
     end
 
     local tier = Rarity.getItemTier(item)
-    local essenceInfo = Rarity.ESSENCE_ITEMS[tier]
-    if not essenceInfo then
-        return false, "Unknown essence tier."
-    end
-
-    local yieldConfig = Rarity.SALVAGE_CONFIG.YIELDS[tier]
+    local salvageConfig = Rarity.FORGE_CONFIG.SALVAGE
+    local yieldConfig = salvageConfig.YIELDS[tier]
     local category = Rarity.getItemCategory(item)
-    local slotMult = Rarity.SALVAGE_CONFIG.SLOT_MULTIPLIERS[category] or 1.0
+    local slotMult = salvageConfig.CATEGORY_MULTIPLIERS[category] or 1.0
 
     local amount = math.max(1, math.floor(math.random(yieldConfig.min, yieldConfig.max) * slotMult))
 
-    -- Remove item
+    -- Reward the shared inventory material before consuming the equipment.
+    local addedEssence = Rarity.addEssence(player, tier, amount)
+    if not addedEssence then
+        return false, "Could not add Magical Dust to your inventory."
+    end
     item:remove(1)
 
-    -- Reward essence
-    player:addItem(essenceInfo.itemId, amount)
-
     local tierName = Rarity.TIER_INFO[tier].name
-    return true, string.format("You salvaged a %s equipment and received %d %s.", tierName, amount, essenceInfo.name)
+    return true, string.format("You salvaged a %s equipment and received %d Magical Dust.", tierName, amount)
 end
 
 -- Adds a new bonus or rerolls an existing slot without raising the item's rarity
@@ -426,15 +429,14 @@ function Rarity.rollItemBonus(player, item, forceRerollSlot)
 
     local isAddMode = (emptySlot ~= nil and not forceRerollSlot)
     local costConfig = isAddMode and Rarity.RANDOM_ROLL_CONFIG.ADD_SLOT_COST[tier] or Rarity.RANDOM_ROLL_CONFIG.REROLL_SLOT_COST[tier]
-    local essenceInfo = Rarity.ESSENCE_ITEMS[tier]
 
-    if not costConfig or not essenceInfo then
+    if not costConfig then
         return false, "Invalid roll configuration for this tier."
     end
 
     -- Cost validation
-    if player:getItemCount(essenceInfo.itemId) < costConfig.essence then
-        return false, string.format("You need %d %s to perform this roll.", costConfig.essence, essenceInfo.name)
+    if player:getItemCount(Rarity.ESSENCE_ITEM_ID) < costConfig.essence then
+        return false, string.format("You need %d Magical Dust to perform this roll.", costConfig.essence)
     end
 
     local currentMoney = player:getMoney() + player:getBankBalance()
@@ -443,7 +445,7 @@ function Rarity.rollItemBonus(player, item, forceRerollSlot)
     end
 
     -- Deduct costs
-    player:removeItem(essenceInfo.itemId, costConfig.essence)
+    player:removeItem(Rarity.ESSENCE_ITEM_ID, costConfig.essence)
     player:removeMoneyBank(costConfig.gold)
 
     local existingBonuses = Rarity.getBonuses(item)
@@ -498,11 +500,10 @@ function Rarity.awakenItem(player, item, useProtection)
     local tierInfo = Rarity.TIER_INFO[tier]
     local targetTier = awakenConfig.targetTier
     local targetTierInfo = Rarity.TIER_INFO[targetTier]
-    local essenceInfo = Rarity.ESSENCE_ITEMS[tier]
 
     -- Material & Gold validation
-    if player:getItemCount(essenceInfo.itemId) < awakenConfig.essenceCost then
-        return false, string.format("You need %d %s for awakening.", awakenConfig.essenceCost, essenceInfo.name)
+    if player:getItemCount(Rarity.ESSENCE_ITEM_ID) < awakenConfig.essenceCost then
+        return false, string.format("You need %d Magical Dust for awakening.", awakenConfig.essenceCost)
     end
 
     local currentMoney = player:getMoney() + player:getBankBalance()
@@ -522,7 +523,7 @@ function Rarity.awakenItem(player, item, useProtection)
     end
 
     -- Deduct common costs
-    player:removeItem(essenceInfo.itemId, awakenConfig.essenceCost)
+    player:removeItem(Rarity.ESSENCE_ITEM_ID, awakenConfig.essenceCost)
     player:removeMoneyBank(awakenConfig.goldCost)
     if hasProtectionStone then
         player:removeItem(protMaterial.itemId, 1)
@@ -576,18 +577,13 @@ function Rarity.craftProtectionStone(player)
         return false, "Invalid player."
     end
 
-    local legEssence = Rarity.ESSENCE_ITEMS[Rarity.TIERS.LEGENDARY]
-    local mythEssence = Rarity.ESSENCE_ITEMS[Rarity.TIERS.MYTHIC]
     local reqLeg = 10
     local reqMyth = 5
     local reqGold = 250000
+    local reqEssence = reqLeg + reqMyth
 
-    if player:getItemCount(legEssence.itemId) < reqLeg then
-        return false, string.format("You need %d %s to craft a Protection Stone.", reqLeg, legEssence.name)
-    end
-
-    if player:getItemCount(mythEssence.itemId) < reqMyth then
-        return false, string.format("You need %d %s to craft a Protection Stone.", reqMyth, mythEssence.name)
+    if player:getItemCount(Rarity.ESSENCE_ITEM_ID) < reqEssence then
+        return false, string.format("You need %d Magical Dust to craft a Protection Stone.", reqEssence)
     end
 
     local currentMoney = player:getMoney() + player:getBankBalance()
@@ -596,8 +592,7 @@ function Rarity.craftProtectionStone(player)
     end
 
     -- Deduct costs
-    player:removeItem(legEssence.itemId, reqLeg)
-    player:removeItem(mythEssence.itemId, reqMyth)
+    player:removeItem(Rarity.ESSENCE_ITEM_ID, reqEssence)
     player:removeMoneyBank(reqGold)
 
     -- Reward Protection Stone

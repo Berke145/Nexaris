@@ -37,6 +37,7 @@ function loginMessage.onLogin(player)
     player:updateStamina()
 
     player:registerEvent("logoutMessage")
+    player:registerEvent("RarityForgeExtendedOpcode")
 
     player:openChannel(10)
 

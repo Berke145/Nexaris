@@ -450,6 +450,16 @@ ReturnValue Container::queryAdd(int32_t index, const Thing& thing, uint32_t coun
 		return RETURNVALUE_NOTPOSSIBLE;
 	}
 
+	// Loot Pouch only accepts server-routed quickloot deposits. Player moves are rejected.
+	if (actor) {
+		for (const Cylinder* parent = this; parent; parent = parent->getParent()) {
+			const Item* parentItem = parent->getItem();
+			if (parentItem && parentItem->getID() == ITEM_LOOT_POUCH) {
+				return RETURNVALUE_NOTPOSSIBLE;
+			}
+		}
+	}
+
 	bool childIsOwner = hasBitSet(FLAG_CHILDISOWNER, flags);
 	if (childIsOwner) {
 		// a child container is querying, since we are the top container (not carried by a player)

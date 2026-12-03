@@ -854,6 +854,26 @@ CREATE TABLE IF NOT EXISTS guild_transactions (
   FOREIGN KEY (player_associated) REFERENCES players(id) ON DELETE SET NULL
 );
 
+CREATE TABLE IF NOT EXISTS `rarity_forge_history` (
+  `id` int AUTO_INCREMENT PRIMARY KEY,
+  `player_id` int NOT NULL,
+  `action_type` varchar(32) NOT NULL,
+  `source_item_id` int DEFAULT '0',
+  `source_item_name` varchar(128) DEFAULT '',
+  `source_tier` int DEFAULT '0',
+  `target_item_id` int DEFAULT '0',
+  `target_item_name` varchar(128) DEFAULT '',
+  `target_tier` int DEFAULT '0',
+  `essence_tier` int DEFAULT '0',
+  `essence_amount` bigint DEFAULT '0',
+  `gold_cost` bigint DEFAULT '0',
+  `details` text,
+  `timestamp` int NOT NULL,
+  KEY `idx_player_action` (`player_id`, `action_type`),
+  KEY `idx_timestamp` (`timestamp`),
+  FOREIGN KEY (`player_id`) REFERENCES `players` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 /*!50003 CREATE TRIGGER ondelete_players BEFORE DELETE ON players
  FOR EACH ROW
  UPDATE houses SET owner = 0 WHERE owner = OLD.id */;

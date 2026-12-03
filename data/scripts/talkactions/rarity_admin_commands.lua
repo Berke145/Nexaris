@@ -8,6 +8,7 @@
         /rarity salvage
         /rarity info
         /rarity give <tier 0..6> [amount]
+        /rarity essenceall <player> [amount]
 ]]
 
 local talk = TalkAction("/rarity")
@@ -39,10 +40,11 @@ function talk.onSay(player, words, param)
         player:sendTextMessage(MESSAGE_STATUS_CONSOLE_BLUE, "/rarity roll [slot]     - Adds bonus or rerolls existing slot")
         player:sendTextMessage(MESSAGE_STATUS_CONSOLE_BLUE, "/rarity awaken [0/1]    - Attempts awakening (1=Use Protection)")
         player:sendTextMessage(MESSAGE_STATUS_CONSOLE_BLUE, "/rarity progress <val>  - Sets item awakening progress")
-        player:sendTextMessage(MESSAGE_STATUS_CONSOLE_BLUE, "/rarity salvage         - Salvages hand item into essences")
+        player:sendTextMessage(MESSAGE_STATUS_CONSOLE_BLUE, "/rarity salvage         - Salvages hand item into Magical Dust")
         player:sendTextMessage(MESSAGE_STATUS_CONSOLE_BLUE, "/rarity craft           - Crafts 1x Awakening Protection Stone")
         player:sendTextMessage(MESSAGE_STATUS_CONSOLE_BLUE, "/rarity info            - Inspects item custom attributes")
-        player:sendTextMessage(MESSAGE_STATUS_CONSOLE_BLUE, "/rarity give <tier> [amt] - Gives essences or protection stones")
+        player:sendTextMessage(MESSAGE_STATUS_CONSOLE_BLUE, "/rarity give <tier> [amt] - Gives Magical Dust or protection stones")
+        player:sendTextMessage(MESSAGE_STATUS_CONSOLE_BLUE, "/rarity essenceall <player> [amt] - Gives Magical Dust (default 1,000)")
         return false
     end
 
@@ -75,13 +77,42 @@ function talk.onSay(player, words, param)
             player:addItem(protId, amount)
             player:sendTextMessage(MESSAGE_STATUS_CONSOLE_BLUE, string.format("Received %d %s.", amount, Rarity.PROTECTION_MATERIAL.name))
         else
-            local essenceInfo = Rarity.ESSENCE_ITEMS[tier]
-            if essenceInfo then
-                player:addItem(essenceInfo.itemId, amount)
-                player:sendTextMessage(MESSAGE_STATUS_CONSOLE_BLUE, string.format("Received %d %s.", amount, essenceInfo.name))
+            if tier >= Rarity.TIERS.COMMON and tier <= Rarity.TIERS.ETERNAL then
+                local added = Rarity.addEssence(player, tier, amount)
+                player:sendTextMessage(MESSAGE_STATUS_CONSOLE_BLUE, added
+                    and string.format("Received %d Magical Dust.", amount)
+                    or "Could not add Magical Dust. Make inventory space first.")
             else
                 player:sendTextMessage(MESSAGE_STATUS_CONSOLE_BLUE, "Invalid tier (0..6, or 7 for Protection Stone).")
             end
+        end
+        return false
+    end
+
+    if action == "essenceall" then
+        local targetName = split[2] or player:getName()
+        local amount = math.floor(tonumber(split[3]) or 1000)
+        if amount < 1 or amount > 10000 then
+            player:sendTextMessage(MESSAGE_STATUS_CONSOLE_BLUE, "Amount must be between 1 and 10,000.")
+            return false
+        end
+
+        local target = Player(targetName)
+        if not target then
+            player:sendTextMessage(MESSAGE_STATUS_CONSOLE_BLUE, string.format("%s must be online to receive the test balance.", targetName))
+            return false
+        end
+
+        local added = Rarity.addEssence(target, Rarity.TIERS.COMMON, amount)
+        if not added then
+            player:sendTextMessage(MESSAGE_STATUS_CONSOLE_BLUE, "Could not grant Magical Dust. Make inventory space first.")
+            return false
+        end
+
+        local message = string.format("Granted %s Magical Dust to %s.", amount, target:getName())
+        player:sendTextMessage(MESSAGE_STATUS_CONSOLE_BLUE, message)
+        if target:getId() ~= player:getId() then
+            target:sendTextMessage(MESSAGE_STATUS_CONSOLE_BLUE, message)
         end
         return false
     end

@@ -158,6 +158,10 @@ ReturnValue getStoreInboxLockedItemMoveReturn(const Item* item)
 		return RETURNVALUE_NOERROR;
 	}
 
+	if (item->getID() == ITEM_LOOT_POUCH) {
+		return RETURNVALUE_NOTPOSSIBLE;
+	}
+
 	if (item->isExerciseWeapon()) {
 		return RETURNVALUE_CANNOTMOVEEXERCISEWEAPON;
 	}
@@ -226,6 +230,8 @@ struct QuickLootResult
 	uint32_t movedItems = 0;
 	uint32_t totalLootedGold = 0;
 	uint32_t totalLootedItems = 0;
+	bool movedToLootBag = false;
+	bool movedToOtherContainer = false;
 	bool hadLoot = false;
 	bool missedAnyGold = false;
 	bool missedAnyItem = false;
@@ -234,7 +240,7 @@ struct QuickLootResult
 	ReturnValue failure = RETURNVALUE_NOERROR;
 };
 
-constexpr MessageClasses QUICK_LOOT_MESSAGE_TYPE = MESSAGE_STATUS_SMALL;
+constexpr MessageClasses QUICK_LOOT_MESSAGE_TYPE = MESSAGE_INFO_DESCR;
 
 bool hasQuickLootFeedback(const QuickLootResult& result)
 {
@@ -246,6 +252,8 @@ void mergeQuickLootResult(QuickLootResult& aggregate, const QuickLootResult& res
 	aggregate.movedItems += result.movedItems;
 	aggregate.totalLootedGold += result.totalLootedGold;
 	aggregate.totalLootedItems += result.totalLootedItems;
+	aggregate.movedToLootBag = aggregate.movedToLootBag || result.movedToLootBag;
+	aggregate.movedToOtherContainer = aggregate.movedToOtherContainer || result.movedToOtherContainer;
 	aggregate.hadLoot = aggregate.hadLoot || result.hadLoot;
 	aggregate.missedAnyGold = aggregate.missedAnyGold || result.missedAnyGold;
 	aggregate.missedAnyItem = aggregate.missedAnyItem || result.missedAnyItem;
@@ -263,55 +271,10 @@ void sendQuickLootResultMessage(Player* player, const QuickLootResult& result)
 	}
 
 	std::ostringstream ss;
-	if (result.totalLootedGold != 0 || result.missedAnyGold || result.totalLootedItems != 0 || result.missedAnyItem) {
-		const bool lootedAllGold = result.totalLootedGold != 0 && !result.missedAnyGold;
-		const bool lootedAllItems = result.totalLootedItems != 0 && !result.missedAnyItem;
-		if (lootedAllGold) {
-			if (result.totalLootedItems != 0 || result.missedAnyItem) {
-				ss << "You looted the complete " << result.totalLootedGold << " gold";
-				if (lootedAllItems) {
-					ss << " and all dropped items";
-				} else if (result.totalLootedItems != 0) {
-					ss << ", but you only looted some of the items";
-				} else if (result.missedAnyItem) {
-					ss << " but none of the dropped items";
-				}
-			} else {
-				ss << "You looted " << result.totalLootedGold << " gold";
-			}
-		} else if (lootedAllItems) {
-			if (result.totalLootedItems == 1) {
-				ss << "You looted 1 item";
-			} else if (result.totalLootedGold != 0 || result.missedAnyGold) {
-				ss << "You looted all of the dropped items";
-			} else {
-				ss << "You looted all items";
-			}
-
-			if (result.totalLootedGold != 0) {
-				ss << ", but you only looted " << result.totalLootedGold << " of the dropped gold";
-			} else if (result.missedAnyGold) {
-				ss << " but none of the dropped gold";
-			}
-		} else if (result.totalLootedGold != 0) {
-			ss << "You only looted " << result.totalLootedGold << " of the dropped gold";
-			if (result.totalLootedItems != 0) {
-				ss << " and some of the dropped items";
-			} else if (result.missedAnyItem) {
-				ss << " but none of the dropped items";
-			}
-		} else if (result.totalLootedItems != 0) {
-			ss << "You looted some of the dropped items";
-			if (result.missedAnyGold) {
-				ss << " but none of the dropped gold";
-			}
-		} else if (result.missedAnyGold) {
-			ss << "You looted none of the dropped gold";
-			if (result.missedAnyItem) {
-				ss << " and none of the items";
-			}
-		} else if (result.missedAnyItem) {
-			ss << "You looted none of the dropped items";
+	if (result.movedItems != 0) {
+		ss << "You looted " << result.movedItems << " item" << (result.movedItems == 1 ? "" : "s");
+		if (result.movedToLootBag && !result.movedToOtherContainer) {
+			ss << " to Loot Bag (in Store Inbox)";
 		}
 	} else {
 		ss << "No loot";
@@ -613,6 +576,19 @@ ContainerPtr getQuickLootDestinationRef(Game& game, Player* player, ObjectCatego
 	if (!isLootContainer) {
 		return nullptr;
 	}
+
+	// The Loot Pouch is the default destination for quickloot when no category
+	// destination has been configured by the player.
+	if (StoreInbox* inbox = player->getStoreInbox()) {
+		for (const auto& item : inbox->getItemList()) {
+			if (item && item->getID() == ITEM_LOOT_POUCH) {
+				if (ContainerPtr pouch = game.getContainerSharedRef(item->getContainer())) {
+					return pouch;
+				}
+			}
+		}
+	}
+
 	return getMainBackpackRef(game, player);
 }
 
@@ -666,7 +642,7 @@ ReturnValue depositItemInManagedContainers(Game& game, Player* player, const std
 			}
 		}
 
-		Creature* actor = target->getID() == ITEM_GOLD_POUCH ? nullptr : player;
+		Creature* actor = target->getID() == ITEM_LOOT_POUCH ? nullptr : player;
 		Cylinder* itemParent = item->getParent();
 		const bool fromLuaTempItem = itemParent == VirtualCylinder::virtualCylinder;
 		ReturnValue ret;
@@ -795,6 +771,11 @@ QuickLootResult collectQuickLootContainer(Game& game, Player* player, const Cont
 		ReturnValue ret = moveQuickLootItem(game, player, itemRef, destination);
 		if (ret == RETURNVALUE_NOERROR) {
 			++result.movedItems;
+			if (destination->getID() == ITEM_LOOT_POUCH) {
+				result.movedToLootBag = true;
+			} else {
+				result.movedToOtherContainer = true;
+			}
 			if (originalWorth > 0) {
 				result.totalLootedGold += originalWorth;
 			} else {
@@ -806,6 +787,11 @@ QuickLootResult collectQuickLootContainer(Game& game, Player* player, const Cont
 		const uint16_t remainingCount = item->isRemoved() ? 0 : item->getItemCount();
 		if (remainingCount < originalCount) {
 			++result.movedItems;
+			if (destination->getID() == ITEM_LOOT_POUCH) {
+				result.movedToLootBag = true;
+			} else {
+				result.movedToOtherContainer = true;
+			}
 			if (originalWorth > 0) {
 				const uint32_t remainingWorth = item->isRemoved() ? 0 : item->getWorth();
 				result.totalLootedGold += originalWorth - remainingWorth;
@@ -2457,6 +2443,10 @@ ReturnValue Game::internalMoveItem(Cylinder* fromCylinder, Cylinder* toCylinder,
 	}
 
 	Player* actorPlayer = actor ? actor->getPlayer() : nullptr;
+	if (actorPlayer && item->getID() == ITEM_LOOT_POUCH) {
+		return RETURNVALUE_NOTPOSSIBLE;
+	}
+
 	const uint32_t sourceInstanceId = isCarriedByCreature(item->getParent()) ? 0 : item->getInstanceID();
 	if (item->getInstanceID() != sourceInstanceId) {
 		item->setInstanceID(0);
@@ -4365,6 +4355,14 @@ void Game::playerQuickLoot(uint32_t playerId, const Position& pos, uint16_t item
 	if (!player || !getBoolean(ConfigManager::QUICK_LOOT_ENABLED)) {
 		return;
 	}
+	if (!player->isQuickLootAutoEnabled()) {
+		// With QuickLoot disabled, clicking a corpse should open it normally
+		// instead of silently collecting its contents.
+		if (pos.x != 0xFFFF) {
+			playerUseItem(playerId, pos, stackPos, 0, itemId);
+		}
+		return;
+	}
 
 	if (!player->canDoAction()) {
 		const uint32_t delay = player->getNextActionTime();
@@ -4494,7 +4492,13 @@ void Game::playerQuickLoot(uint32_t playerId, const Position& pos, uint16_t item
 	}
 
 	ReturnValue ret = moveQuickLootItem(*this, player, itemRef, destination);
-	if (ret != RETURNVALUE_NOERROR) {
+	if (ret == RETURNVALUE_NOERROR) {
+		QuickLootResult result;
+		result.movedItems = 1;
+		result.movedToLootBag = destination->getID() == ITEM_LOOT_POUCH;
+		result.movedToOtherContainer = !result.movedToLootBag;
+		sendQuickLootResultMessage(player, result);
+	} else {
 		player->sendCancelMessage(ret);
 	}
 	player->maintainAttackFlow();
@@ -4555,7 +4559,8 @@ void Game::playerQuickLootCorpse(uint32_t playerId, Container* container)
 {
 	auto playerRef = getPlayerByID(playerId);
 	Player* player = playerRef.get();
-	if (!player || !container || !getBoolean(ConfigManager::QUICK_LOOT_ENABLED)) {
+	if (!player || !container || !getBoolean(ConfigManager::QUICK_LOOT_ENABLED) ||
+	    !player->isQuickLootAutoEnabled()) {
 		return;
 	}
 
@@ -4603,18 +4608,10 @@ void Game::playerSetManagedLootContainer(uint32_t playerId, ObjectCategory_t cat
 		return;
 	}
 
-	if (item->getID() == ITEM_GOLD_POUCH) {
-		if (!isLootContainer) {
-			player->sendCancelMessage("You can only set the gold pouch as a loot container.");
-			player->sendLootContainers();
-			return;
-		}
-
-		if (category != OBJECTCATEGORY_GOLD) {
-			player->sendCancelMessage(RETURNVALUE_NOTPOSSIBLE);
-			player->sendLootContainers();
-			return;
-		}
+	if (item->getID() == ITEM_LOOT_POUCH && !isLootContainer) {
+		player->sendCancelMessage("The Loot Pouch can only be assigned as a loot destination.");
+		player->sendLootContainers();
+		return;
 	}
 
 	if (!item->hasItemUID()) {

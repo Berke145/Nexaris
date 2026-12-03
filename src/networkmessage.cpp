@@ -116,6 +116,8 @@ namespace {
 
 constexpr uint8_t AstraItemFlagEquipable = 1 << 0;
 constexpr uint8_t AstraItemFlagAmmo = 1 << 1;
+constexpr uint8_t AstraItemFlagRarityTierMask = 0x1C;
+constexpr uint8_t AstraItemFlagHasRarityTier = 1 << 5;
 
 bool isAstraItemMetadataEquipable(const ItemType& it)
 {
@@ -126,7 +128,7 @@ bool isAstraItemMetadataEquipable(const ItemType& it)
 	       (it.slotPosition & SLOTP_ARMOR) != 0 || (it.slotPosition & SLOTP_LEGS) != 0;
 }
 
-uint8_t getAstraItemMetadataFlags(const ItemType& it)
+uint8_t getAstraItemMetadataFlags(const ItemType& it, const Item* item = nullptr)
 {
 	uint8_t flags = 0;
 	if (it.weaponType == WEAPON_AMMO) {
@@ -135,13 +137,22 @@ uint8_t getAstraItemMetadataFlags(const ItemType& it)
 	if (isAstraItemMetadataEquipable(it)) {
 		flags |= AstraItemFlagEquipable;
 	}
+	if (item) {
+		if (const auto* rarity = item->getCustomAttribute("rarity_tier")) {
+			if (const auto* tier = std::get_if<int64_t>(&rarity->value)) {
+				const uint8_t boundedTier = static_cast<uint8_t>(std::clamp<int64_t>(*tier, 0, 6));
+				flags |= AstraItemFlagHasRarityTier;
+				flags |= static_cast<uint8_t>((boundedTier << 2) & AstraItemFlagRarityTierMask);
+			}
+		}
+	}
 	return flags;
 }
 
-void addAstraItemMetadata(NetworkMessage& msg, const ItemType& it)
+void addAstraItemMetadata(NetworkMessage& msg, const ItemType& it, const Item* item = nullptr)
 {
 	msg.add<uint16_t>(it.slotPosition);
-	msg.addByte(getAstraItemMetadataFlags(it));
+	msg.addByte(getAstraItemMetadataFlags(it, item));
 }
 
 void addContainerSpecialType(NetworkMessage& msg, const Item* item, bool sendContainerTypes, const Player* viewer)
@@ -255,7 +266,7 @@ void NetworkMessage::addItem(const Item* item, bool sendTier, bool alwaysSendTie
 		}
 
 		if (sendAstraItemMetadata) {
-			addAstraItemMetadata(*this, it);
+			addAstraItemMetadata(*this, it, item);
 		}
 	}
 

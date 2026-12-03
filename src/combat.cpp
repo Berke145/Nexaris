@@ -29,6 +29,7 @@ constexpr uint8_t CHARM_LOW_BLOW = 15;
 constexpr uint8_t CHARM_VAMPIRIC = 17;
 constexpr uint8_t CHARM_VOID_CALL = 18;
 constexpr uint8_t CHARM_SAVAGE = 19;
+constexpr uint32_t TRANSCENDENCE_CHECK_STORAGE = AVATAR_TIMER_STORAGE + 1;
 
 std::shared_ptr<Creature> lockCreature(Creature* creature)
 {
@@ -48,6 +49,165 @@ uint16_t getMonsterRaceId(const Monster* monster)
 
 	const MonsterType* monsterType = monster->getMonsterType();
 	return monsterType ? static_cast<uint16_t>(monsterType->raceId) : 0;
+}
+
+double getRarityArmorDodgeChance(const Item* armor)
+{
+	if (!armor) {
+		return 0.0;
+	}
+
+	double chance = 0.0;
+	for (uint8_t slot = 1; slot <= 6; ++slot) {
+		const auto* bonusId = armor->getCustomAttribute("rarity_bonus_" + std::to_string(slot) + "_id");
+		const auto* bonusValue = armor->getCustomAttribute("rarity_bonus_" + std::to_string(slot) + "_val");
+		if (!bonusId || !bonusValue) {
+			continue;
+		}
+
+		const auto* id = std::get_if<std::string>(&bonusId->value);
+		if (!id || *id != "dodge") {
+			continue;
+		}
+
+		if (const auto* intValue = std::get_if<int64_t>(&bonusValue->value)) {
+			chance += static_cast<double>(*intValue);
+		} else if (const auto* doubleValue = std::get_if<double>(&bonusValue->value)) {
+			chance += *doubleValue;
+		}
+	}
+
+	return std::clamp(chance, 0.0, 100.0);
+}
+
+double getRarityWeaponFatalChance(const Item* weapon)
+{
+	if (!weapon) {
+		return 0.0;
+	}
+
+	double chance = 0.0;
+	for (uint8_t slot = 1; slot <= 6; ++slot) {
+		const auto* bonusId = weapon->getCustomAttribute("rarity_bonus_" + std::to_string(slot) + "_id");
+		const auto* bonusValue = weapon->getCustomAttribute("rarity_bonus_" + std::to_string(slot) + "_val");
+		if (!bonusId || !bonusValue) {
+			continue;
+		}
+
+		const auto* id = std::get_if<std::string>(&bonusId->value);
+		if (!id || *id != "fatal") {
+			continue;
+		}
+
+		if (const auto* intValue = std::get_if<int64_t>(&bonusValue->value)) {
+			chance += static_cast<double>(*intValue);
+		} else if (const auto* doubleValue = std::get_if<double>(&bonusValue->value)) {
+			chance += *doubleValue;
+		}
+	}
+
+	return std::clamp(chance, 0.0, 100.0);
+}
+
+double getRarityLegsTranscendenceChance(const Item* legs)
+{
+	if (!legs) {
+		return 0.0;
+	}
+
+	double chance = 0.0;
+	for (uint8_t slot = 1; slot <= 6; ++slot) {
+		const auto* bonusId = legs->getCustomAttribute("rarity_bonus_" + std::to_string(slot) + "_id");
+		const auto* bonusValue = legs->getCustomAttribute("rarity_bonus_" + std::to_string(slot) + "_val");
+		if (!bonusId || !bonusValue) {
+			continue;
+		}
+
+		const auto* id = std::get_if<std::string>(&bonusId->value);
+		if (!id || *id != "transcendence") {
+			continue;
+		}
+
+		if (const auto* intValue = std::get_if<int64_t>(&bonusValue->value)) {
+			chance += static_cast<double>(*intValue);
+		} else if (const auto* doubleValue = std::get_if<double>(&bonusValue->value)) {
+			chance += *doubleValue;
+		}
+	}
+
+	return std::clamp(chance, 0.0, 100.0);
+}
+
+void tryTriggerTranscendence(Player* player)
+{
+	if (!player) {
+		return;
+	}
+
+	const int64_t now = OTSYS_TIME();
+	const auto avatarTimer = player->getStorageValue(AVATAR_TIMER_STORAGE);
+	const bool avatarTimerActive = avatarTimer && *avatarTimer > now && *avatarTimer <= now + 30000;
+	if (avatarTimerActive || player->hasCondition(CONDITION_ATTRIBUTES, 264) || player->hasCondition(CONDITION_ATTRIBUTES, 265) ||
+	    player->hasCondition(CONDITION_ATTRIBUTES, 266) || player->hasCondition(CONDITION_ATTRIBUTES, 267) ||
+	    player->hasCondition(CONDITION_ATTRIBUTES, 9002)) {
+		return;
+	}
+
+	const auto lastCheck = player->getStorageValue(TRANSCENDENCE_CHECK_STORAGE);
+	// OTSYS_TIME is process-relative, while player storages survive restarts.
+	// Ignore a persisted timestamp from a previous process if it is now in the future.
+	if (lastCheck && *lastCheck <= now && now - *lastCheck < 2000) {
+		return;
+	}
+	player->setStorageValue(TRANSCENDENCE_CHECK_STORAGE, now);
+
+	const Item* legs = player->getInventoryItem(CONST_SLOT_LEGS);
+	if (!legs) {
+		return;
+	}
+
+	double chance = getRarityLegsTranscendenceChance(legs);
+	if (legs->getTier() > 0) {
+		chance += legs->getTranscendenceChance();
+	}
+	const Item* boots = player->getInventoryItem(CONST_SLOT_FEET);
+	if (boots && boots->getTier() > 0) {
+		chance *= 1.0 + boots->getMomentumChance() * 0.02;
+	}
+	if (chance <= 0 || (normal_random(1, 10000) / 100.0) > chance) {
+		return;
+	}
+
+	uint16_t avatarLookType = 0;
+	if (player->isKnight()) {
+		avatarLookType = AVATAR_LOOKTYPE_STEEL;
+	} else if (player->isPaladin()) {
+		avatarLookType = AVATAR_LOOKTYPE_LIGHT;
+	} else if (player->isSorcerer()) {
+		avatarLookType = AVATAR_LOOKTYPE_STORM;
+	} else if (player->isDruid()) {
+		avatarLookType = AVATAR_LOOKTYPE_NATURE;
+	} else if (player->isMonk()) {
+		avatarLookType = AVATAR_LOOKTYPE_BALANCE;
+	}
+	if (avatarLookType == 0) {
+		return;
+	}
+
+	constexpr int32_t avatarDuration = 7000;
+	auto outfitCondition = Condition::createCondition(CONDITIONID_COMBAT, CONDITION_OUTFIT, avatarDuration);
+	Outfit_t avatarOutfit;
+	avatarOutfit.lookType = avatarLookType;
+	static_cast<ConditionOutfit*>(outfitCondition.get())->setOutfit(avatarOutfit);
+	player->addCondition(std::move(outfitCondition));
+
+	player->setStorageValue(AVATAR_TIMER_STORAGE, now + avatarDuration);
+	player->setStorageValue(RARITY_TRANSCENDENCE_TIMER_STORAGE, now + avatarDuration);
+
+	SpectatorVec spectators;
+	g_game.map.getSpectators(spectators, player->getPosition(), true, true);
+	InstanceUtils::sendMagicEffectToInstance(spectators, player->getPosition(), CONST_ME_AVATAR_APPEAR,
+	                                         player->getInstanceID());
 }
 
 int32_t getCharmBonusBasisPoints(const Player& player, uint16_t raceId, uint8_t charmId)
@@ -100,11 +260,14 @@ bool rollFatalHit(const Player* player, const CombatDamage& damage)
 	}
 
 	const Item* weapon = player->getWeapon(true);
-	if (!weapon || weapon->getTier() == 0) {
+	if (!weapon) {
 		return false;
 	}
 
-	double fatalChance = weapon->getFatalChance();
+	double fatalChance = getRarityWeaponFatalChance(weapon);
+	if (weapon->getTier() > 0) {
+		fatalChance += weapon->getFatalChance();
+	}
 	const Item* boots = player->getInventoryItem(CONST_SLOT_FEET);
 	if (boots && boots->getTier() > 0) {
 		const double ampChance = boots->getMomentumChance() * 0.02;
@@ -1224,6 +1387,10 @@ void Combat::doTargetCombat(Creature* caster, Creature* target, CombatDamage& da
 
 	Player* casterPlayer = caster ? caster->getPlayer() : nullptr;
 	const bool wpEnabled = casterPlayer && ConfigManager::getBoolean(ConfigManager::WEAPON_PROFICIENCY_SYSTEM_ENABLED);
+	if (casterPlayer && damage.primary.type != COMBAT_HEALING &&
+	    damage.primary.type != COMBAT_MANADRAIN && damage.origin != ORIGIN_CONDITION) {
+		tryTriggerTranscendence(casterPlayer);
+	}
 
 	bool success = false;
 	if (damage.primary.type != COMBAT_MANADRAIN) {
@@ -1250,8 +1417,11 @@ void Combat::doTargetCombat(Creature* caster, Creature* target, CombatDamage& da
 			Player *targetPlayer = target->getPlayer();
 			double dodgeChance = targetPlayer->getWheelDodgeChance();
 			Item *armor = targetPlayer->getInventoryItem(CONST_SLOT_ARMOR);
-			if (armor && armor->getTier() > 0) {
-				double armorDodgeChance = armor->getDodgeChance();
+			if (armor) {
+				double armorDodgeChance = getRarityArmorDodgeChance(armor);
+				if (armor->getTier() > 0) {
+					armorDodgeChance += armor->getDodgeChance();
+				}
 				Item *boots = targetPlayer->getInventoryItem(CONST_SLOT_FEET);
 				if (boots && boots->getTier() > 0) {
 					double ampChance = boots->getMomentumChance()* 0.02;
@@ -1300,11 +1470,13 @@ void Combat::doTargetCombat(Creature* caster, Creature* target, CombatDamage& da
 				    static_cast<int32_t>(casterPlayer->getSpecialSkill(SPECIALSKILL_CRITICALHITCHANCE)) +
 				        damage.criticalChance,
 				    0, 10000);
-				const int32_t chance = std::clamp<int32_t>(baseChance + lowBlowBonus, 0, 10000);
+				const bool avatarActive = casterPlayer->isRarityTranscendenceActive();
+				const int32_t chance = avatarActive ? 10000 : std::clamp<int32_t>(baseChance + lowBlowBonus, 0, 10000);
 				int32_t skill = std::max<int32_t>(
 				    0, static_cast<int32_t>(casterPlayer->getSpecialSkill(SPECIALSKILL_CRITICALHITAMOUNT)) +
 				           damage.criticalDamage + savageBonus +
-				           casterPlayer->getWheelBallisticMasteryCriticalBonus(damage.origin));
+				           casterPlayer->getWheelBallisticMasteryCriticalBonus(damage.origin) +
+				           (avatarActive ? 1500 : 0));
 				const int32_t roll = uniform_random(1, 10000);
 				if (skill == 0 && lowBlowBonus > 0 && roll > baseChance) {
 					skill = 5000;
@@ -1313,7 +1485,7 @@ void Combat::doTargetCombat(Creature* caster, Creature* target, CombatDamage& da
 					damage.primary.value += std::round(damage.primary.value * (skill / 10000.));
 					damage.secondary.value += std::round(damage.secondary.value * (skill / 10000.));
 					damage.critical = true;
-					if (lowBlowBonus > 0 && roll > baseChance) {
+					if (!avatarActive && lowBlowBonus > 0 && roll > baseChance) {
 						casterPlayer->sendCharmActivated(CHARM_LOW_BLOW, &target->getPosition());
 					}
 					if (savageBonus > 0) {
@@ -1405,69 +1577,6 @@ void Combat::doTargetCombat(Creature* caster, Creature* target, CombatDamage& da
 			SpectatorVec fatalSpectators;
 			g_game.map.getSpectators(fatalSpectators, target->getPosition(), true, true);
 			InstanceUtils::sendMagicEffectToInstance(fatalSpectators, target->getPosition(), CONST_ME_FATAL, target->getInstanceID());
-		}
-
-		if (target && target->getPlayer() &&
-				damage.primary.type != COMBAT_HEALING &&
-				damage.origin != ORIGIN_CONDITION) {
-			Player *targetPlayer = target->getPlayer();
-			if (!targetPlayer->isAvatarActive()) {
-				Item *legs = targetPlayer->getInventoryItem(CONST_SLOT_LEGS);
-				if (legs && legs->getTier() > 0) {
-					double transChance = legs->getTranscendenceChance();
-					Item *boots = targetPlayer->getInventoryItem(CONST_SLOT_FEET);
-					if (boots && boots->getTier() > 0) {
-						double ampChance = boots->getMomentumChance()* 0.02;
-						transChance *= (1.0 + ampChance);
-					}
-					if (transChance > 0 &&
-							(normal_random(1, 10000) / 100.0) < transChance) {
-						uint16_t avatarLookType = 0;
-						int32_t avatarDuration = 15000;
-						if (targetPlayer->isKnight()) {
-							avatarLookType = AVATAR_LOOKTYPE_STEEL;
-						} else if (targetPlayer->isPaladin()) {
-							avatarLookType = AVATAR_LOOKTYPE_LIGHT;
-						} else if (targetPlayer->isSorcerer()) {
-							avatarLookType = AVATAR_LOOKTYPE_STORM;
-						} else if (targetPlayer->isDruid()) {
-							avatarLookType = AVATAR_LOOKTYPE_NATURE;
-						} else if (targetPlayer->isMonk()) {
-							avatarLookType = AVATAR_LOOKTYPE_BALANCE;
-							avatarDuration = 30000;
-						}
-
-						if (avatarLookType != 0) {
-							auto outfitCondPtr = Condition::createCondition(CONDITIONID_COMBAT,
-								CONDITION_OUTFIT, avatarDuration);
-							Outfit_t avatarOutfit;
-							avatarOutfit.lookType = avatarLookType;
-							static_cast<ConditionOutfit*>(outfitCondPtr.get())->setOutfit(avatarOutfit);
-							targetPlayer->addCondition(std::move(outfitCondPtr));
-
-							auto attrCond = Condition::createCondition(
-									CONDITIONID_COMBAT, CONDITION_ATTRIBUTES, avatarDuration, 0,
-									false, 9999);
-							attrCond->setParam(
-									CONDITION_PARAM_SPECIALSKILL_CRITICALHITCHANCE, 1000);
-							attrCond->setParam(
-									CONDITION_PARAM_SPECIALSKILL_CRITICALHITAMOUNT, 5000);
-							targetPlayer->addCondition(std::move(attrCond));
-
-							targetPlayer->setStorageValue(
-									AVATAR_TIMER_STORAGE,
-									static_cast<int64_t>(OTSYS_TIME()) + avatarDuration);
-
-							SpectatorVec avatarSpecs;
-							g_game.map.getSpectators(avatarSpecs, target->getPosition(),
-																			 true, true);
-							InstanceUtils::sendMagicEffectToInstance(
-									avatarSpecs, target->getPosition(), CONST_ME_AVATAR_APPEAR,
-									target->getInstanceID());
-						}
-					}
-				}
-			}
 		}
 
 		if (!damage.leeched && damage.primary.type != COMBAT_HEALING && casterPlayer && target != caster &&
@@ -1592,13 +1701,15 @@ void Combat::doAreaCombat(Creature* caster, const Position& position, const Area
 			casterPlayer->weaponProficiency().applyElementCritical(damage);
 		}
 
-		int32_t chance = std::clamp<int32_t>(
+		const bool avatarActive = casterPlayer->isRarityTranscendenceActive();
+		int32_t chance = avatarActive ? 10000 : std::clamp<int32_t>(
 		    static_cast<int32_t>(casterPlayer->getSpecialSkill(SPECIALSKILL_CRITICALHITCHANCE)) +
 		        damage.criticalChance,
 		    0, 10000);
 		int32_t skill = std::max<int32_t>(
 		    0, static_cast<int32_t>(casterPlayer->getSpecialSkill(SPECIALSKILL_CRITICALHITAMOUNT)) +
-		           damage.criticalDamage + casterPlayer->getWheelBallisticMasteryCriticalBonus(damage.origin));
+		           damage.criticalDamage + casterPlayer->getWheelBallisticMasteryCriticalBonus(damage.origin) +
+		           (avatarActive ? 1500 : 0));
 
 		if (chance > 0 && skill > 0 && uniform_random(1, 10000) <= chance) {
 			criticalPrimary = std::round(damage.primary.value * (skill / 10000.));

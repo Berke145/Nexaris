@@ -47144,8 +47144,8 @@
 		<attribute key="primarytype" value="tools" />
 		<attribute key="loottype" value="tool" />
 	</item>
-	<item id="23721" article="a" name="gold pouch">
-		<attribute key="description" value="A infinity bag where you can hold coins." />
+	<item id="23721" article="a" name="loot pouch">
+		<attribute key="description" value="A special pouch that collects items through Quick Loot." />
 		<attribute key="containersize" value="30" />
 	</item>
 	<item id="23722" article="a" name="gold converter">

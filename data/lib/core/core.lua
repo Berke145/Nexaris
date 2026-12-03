@@ -31,5 +31,11 @@ dofile(CORE_DIRECTORY .. "/lib/core/vocation.lua")
 
 -- Nexaris Rarity System Libraries
 dofile(CORE_DIRECTORY .. "/lib/core/rarity_config.lua")
+dofile(CORE_DIRECTORY .. "/lib/core/rarity_storage.lua")
 dofile(CORE_DIRECTORY .. "/lib/core/rarity_core.lua")
 dofile(CORE_DIRECTORY .. "/lib/core/rarity_stats.lua")
+dofile(CORE_DIRECTORY .. "/lib/core/rarity_salvage.lua")
+dofile(CORE_DIRECTORY .. "/lib/core/rarity_crafting.lua")
+dofile(CORE_DIRECTORY .. "/lib/core/rarity_roll.lua")
+dofile(CORE_DIRECTORY .. "/lib/core/rarity_transfer.lua")
+dofile(CORE_DIRECTORY .. "/lib/core/rarity_fusion.lua")

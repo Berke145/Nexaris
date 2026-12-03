@@ -1,4 +1,4 @@
-local ITEM_GOLD_POUCH = 23721
+local ITEM_LOOT_POUCH = 23721
 local PROTECT_AMULET = 9802
 
 local function isPlayerOrPlayerSummon(creature)
@@ -14,28 +14,22 @@ local function isPlayerOrPlayerSummon(creature)
     return master and master:isPlayer()
 end
 
-local function moveGoldPouchToInbox(item, inbox)
-    if item:getId() == ITEM_GOLD_POUCH then
-        if inbox then
-            item:moveTo(inbox, 0)
-        end
-        return true
-    end
-
-    return false
-end
-
-local function protectNestedGoldPouches(item, inbox)
-    local container = item:getContainer()
+local function findLootPouch(container)
     if not container then
-        return
+        return nil
     end
 
-    for _, child in ipairs(container:getItems(true)) do
-        if child:getId() == ITEM_GOLD_POUCH and inbox then
-            child:moveTo(inbox, 0)
+    for _, item in ipairs(container:getItems()) do
+        if item:getId() == ITEM_LOOT_POUCH then
+            return item
+        end
+
+        local nestedPouch = findLootPouch(item:getContainer())
+        if nestedPouch then
+            return nestedPouch
         end
     end
+    return nil
 end
 
 local function getBlessingCount(player)
@@ -115,14 +109,28 @@ function DropLoot.onDeath(player, corpse, killer, mostDamageKiller, lastHitUnjus
 
     local storeInbox = player:getStoreInbox()
     local blessCount = getBlessingCount(player)
+
+    -- The pouch and its contents are lost together only when death protection
+    -- is absent. It lives in Store Inbox, so handle it separately from slots.
+    local pouchProtected = blessCount > 0 or
+        (amulet and (amulet:getId() == ITEM_AMULETOFLOSS or amulet:getId() == PROTECT_AMULET))
+    if not pouchProtected and storeInbox and corpse then
+        local lootPouch = findLootPouch(storeInbox)
+        if lootPouch then
+            lootPouch:moveTo(corpse, 0)
+        end
+    end
+
     local containerLossChance = getContainerLossChance(blessCount)
     local itemLossChance = getItemLossChance(blessCount)
     for i = CONST_SLOT_HEAD, CONST_SLOT_AMMO do
         local item = player:getSlotItem(i)
-        if item and not moveGoldPouchToInbox(item, storeInbox) then
-            protectNestedGoldPouches(item, storeInbox)
-
-            if shouldDropItem(item, isRedOrBlack, containerLossChance, itemLossChance) then
+        if item then
+            if item:getId() == ITEM_LOOT_POUCH then
+                if not pouchProtected and corpse then
+                    item:moveTo(corpse, 0)
+                end
+            elseif shouldDropItem(item, isRedOrBlack, containerLossChance, itemLossChance) then
                 moveToCorpseOrRemove(item, corpse)
             end
         end

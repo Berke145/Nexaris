@@ -3827,7 +3827,9 @@ void ProtocolGame::sendLootContainers()
 	msg.addByte(player->getQuickLootFallbackToMainContainer() ? 1 : 0);
 
 	const auto& containers = player->getManagedLootContainers();
-	uint8_t lootContainerCount = 0;
+	const auto defaultLoot = containers.find(OBJECTCATEGORY_DEFAULT);
+	const bool sendDefaultLootPouch = defaultLoot == containers.end() || defaultLoot->second.loot == 0;
+	uint8_t lootContainerCount = sendDefaultLootPouch ? 1 : 0;
 	uint8_t obtainContainerCount = 0;
 	for (const auto& [category, managedContainer] : containers) {
 		if (managedContainer.loot != 0) {
@@ -3839,6 +3841,10 @@ void ProtocolGame::sendLootContainers()
 	}
 
 	msg.addByte(lootContainerCount);
+	if (sendDefaultLootPouch) {
+		msg.addByte(static_cast<uint8_t>(OBJECTCATEGORY_DEFAULT));
+		msg.add<uint16_t>(ITEM_LOOT_POUCH);
+	}
 	for (const auto& [category, managedContainer] : containers) {
 		if (managedContainer.loot == 0) {
 			continue;
