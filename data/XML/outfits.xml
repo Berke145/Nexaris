@@ -158,6 +158,7 @@
 	<outfit type="0" looktype="1875" name="Bat Knight" premium="no" unlocked="no" enabled="yes" from="store" />
 	<outfit type="0" looktype="1921" name="Phoenix Evoker" premium="no" unlocked="no" enabled="yes" from="store" />
 	<outfit type="0" looktype="1937" name="Aerial Disciple" premium="no" unlocked="no" enabled="yes" from="store" />
+	<outfit type="0" looktype="1974" name="Illuminated Warrior" premium="no" unlocked="no" enabled="yes" from="store" />
 
 	<!-- Male -->
 	<outfit type="1" looktype="128" name="Citizen" premium="no" unlocked="yes" enabled="yes" />
@@ -290,4 +291,5 @@
 	<outfit type="1" looktype="1874" name="Bat Knight" premium="no" unlocked="no" enabled="yes" from="store" />
 	<outfit type="1" looktype="1920" name="Phoenix Evoker" premium="no" unlocked="no" enabled="yes" from="store" />
 	<outfit type="1" looktype="1936" name="Aerial Disciple" premium="no" unlocked="no" enabled="yes" from="store" />
+	<outfit type="1" looktype="1973" name="Illuminated Warrior" premium="no" unlocked="no" enabled="yes" from="store" />
 </outfits>

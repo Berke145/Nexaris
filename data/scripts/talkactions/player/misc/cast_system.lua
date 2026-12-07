@@ -67,6 +67,7 @@ function talkAction.onSay(player, words, param)
 		player:sendTextMessage(MESSAGE_STATUS_CONSOLE_BLUE, "You have started casting your gameplay, now you have 10% Exp Bonus.")
 		player:sendTextMessage(MESSAGE_STATUS_SMALL, "You have started casting your gameplay, now you have 10% Exp Bonus.")
 		player:setStorageValue(Storage.isCasting, 1)
+		player:sendStats()
 		return false
 	elseif action == "password" then
 		if player:getStorageValue(Storage.isCasting) == 1 then
@@ -75,6 +76,7 @@ function talkAction.onSay(player, words, param)
 			player:sendTextMessage(MESSAGE_STATUS_CONSOLE_BLUE, "You have set new password for your stream, but instead you lost 10% exp bonus.")
 			player:sendTextMessage(MESSAGE_STATUS_SMALL, "You have set new password for your stream, but instead you lost 10% exp bonus.")
 			player:setStorageValue(Storage.isCastingPassword, 1)
+			player:sendStats()
 		else
 			player:sendTextMessage(MESSAGE_STATUS_CONSOLE_BLUE, "You do not have the cast activated.")
 			player:sendTextMessage(MESSAGE_STATUS_SMALL, "You do not have the cast activated.")
@@ -86,6 +88,7 @@ function talkAction.onSay(player, words, param)
 			player:sendTextMessage(MESSAGE_STATUS_CONSOLE_BLUE, "You have removed password for your stream.")
 			player:sendTextMessage(MESSAGE_STATUS_SMALL, "You have removed password for your stream.")
 			player:setStorageValue(Storage.isCastingPassword, -1)
+			player:sendStats()
 		return false
 	elseif action == "off" then
 		if player:getStorageValue(Storage.isCasting) == 1 then
@@ -94,6 +97,7 @@ function talkAction.onSay(player, words, param)
 			player:sendTextMessage(MESSAGE_STATUS_CONSOLE_BLUE, "You have stopped casting your gameplay.")
 			player:sendTextMessage(MESSAGE_STATUS_SMALL, "You have stopped casting your gameplay.")
 			player:setStorageValue(Storage.isCasting, -1)
+			player:sendStats()
 		else
 			player:sendTextMessage(MESSAGE_STATUS_CONSOLE_BLUE, "You do not have the cast activated.")
 			player:sendTextMessage(MESSAGE_STATUS_SMALL, "You do not have the cast activated.")
@@ -181,12 +185,16 @@ local event = Event()
 event.onGainExperience = function(self, source, exp, rawExp)
 	exp = tonumber(exp) or 0
 
-	local cast = 0
+	local bonus = 0
 	if self:getStorageValue(Storage.isCasting) == 1 and self:getStorageValue(Storage.isCastingPassword) == -1 then
-		cast = exp * 0.10 -- 10% Exp
+		bonus = bonus + exp * 0.10 -- Public cast bonus: 10% Exp
 	end
-	
-	return exp + cast
+
+	if self:isVIP() then
+		bonus = bonus + exp * 0.10 -- VIP bonus: 10% Exp
+	end
+
+	return exp + bonus
 end
 
 event:register()

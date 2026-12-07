@@ -25,7 +25,7 @@ Account IOLoginData::loadAccount(uint32_t accno)
 	Account account;
 
 	DBResult_ptr result = Database::getInstance().storeQuery(fmt::format(
-	    "SELECT `id`, `name`, `type`, `premium_ends_at`, `tibia_coins` FROM `accounts` WHERE `id` = {:d}", accno));
+	    "SELECT `id`, `name`, `type`, `premium_ends_at`, `vip_ends_at`, `tibia_coins` FROM `accounts` WHERE `id` = {:d}", accno));
 	if (!result) {
 		return account;
 	}
@@ -34,6 +34,7 @@ Account IOLoginData::loadAccount(uint32_t accno)
 	account.name = result->getString("name");
 	account.accountType = static_cast<AccountType_t>(result->getNumber<int32_t>("type"));
 	account.premiumEndsAt = result->getNumber<time_t>("premium_ends_at");
+	account.vipEndsAt = result->getNumber<time_t>("vip_ends_at");
 	account.tibiaCoins = result->getNumber<uint64_t>("tibia_coins");
 	return account;
 }
@@ -163,7 +164,7 @@ IOLoginData::AuthenticationResult IOLoginData::loginserverAuthentication(std::st
     }
 
     DBResult_ptr result = db.storeQuery(fmt::format(
-        "SELECT `id`, `name`, UNHEX(`password`) AS `password`, `secret`, `type`, `premium_ends_at`, `tibia_coins` FROM `accounts` WHERE `id` = {:d}",
+        "SELECT `id`, `name`, UNHEX(`password`) AS `password`, `secret`, `type`, `premium_ends_at`, `vip_ends_at`, `tibia_coins` FROM `accounts` WHERE `id` = {:d}",
         lookup.accountId));
     if (!result) {
 		return failedQueryAuthenticationResult(db);
@@ -178,6 +179,7 @@ IOLoginData::AuthenticationResult IOLoginData::loginserverAuthentication(std::st
 	account.key = decodeSecret(result->getString("secret"));
 	account.accountType = static_cast<AccountType_t>(result->getNumber<int32_t>("type"));
 	account.premiumEndsAt = result->getNumber<time_t>("premium_ends_at");
+	account.vipEndsAt = result->getNumber<time_t>("vip_ends_at");
 	account.tibiaCoins = result->getNumber<uint64_t>("tibia_coins");
 
     result = db.storeQuery(fmt::format(
@@ -367,7 +369,7 @@ bool IOLoginData::preloadPlayer(Player* player)
 	Database& db = Database::getInstance();
 
 	DBResult_ptr result = db.storeQuery(fmt::format(
-	    "SELECT `p`.`name`, `p`.`account_id`, `p`.`group_id`, `a`.`type`, `a`.`premium_ends_at` FROM `players` as `p` JOIN `accounts` as `a` ON `a`.`id` = `p`.`account_id` WHERE `p`.`id` = {:d} AND `p`.`deletion` = 0",
+	    "SELECT `p`.`name`, `p`.`account_id`, `p`.`group_id`, `a`.`type`, `a`.`premium_ends_at`, `a`.`vip_ends_at` FROM `players` as `p` JOIN `accounts` as `a` ON `a`.`id` = `p`.`account_id` WHERE `p`.`id` = {:d} AND `p`.`deletion` = 0",
 	    player->getGUID()));
 	if (!result) {
 		return false;
@@ -383,6 +385,7 @@ bool IOLoginData::preloadPlayer(Player* player)
 	player->accountNumber = result->getNumber<uint32_t>("account_id");
 	player->accountType = static_cast<AccountType_t>(result->getNumber<uint16_t>("type"));
 	player->premiumEndsAt = result->getNumber<time_t>("premium_ends_at");
+	player->vipEndsAt = result->getNumber<time_t>("vip_ends_at");
 	return true;
 }
 
@@ -532,6 +535,7 @@ bool IOLoginData::loadPlayer(Player* player, DBResult_ptr result, bool deferWorl
 	player->accountType = acc.accountType;
 
 	player->premiumEndsAt = acc.premiumEndsAt;
+	player->vipEndsAt = acc.vipEndsAt;
 
 	Group* group = g_game.groups.getGroup(result->getNumber<uint16_t>("group_id"));
 	if (!group) {
@@ -1998,6 +2002,12 @@ bool IOLoginData::updatePremiumTime(uint32_t accountId, time_t endTime)
 {
 	return Database::getInstance().executeQuery(
 	    fmt::format("UPDATE `accounts` SET `premium_ends_at` = {:d} WHERE `id` = {:d}", endTime, accountId));
+}
+
+bool IOLoginData::updateVIPTime(uint32_t accountId, time_t endTime)
+{
+	return Database::getInstance().executeQuery(
+	    fmt::format("UPDATE `accounts` SET `vip_ends_at` = {:d} WHERE `id` = {:d}", endTime, accountId));
 }
 
 uint64_t IOLoginData::getTibiaCoins(uint32_t accountId)

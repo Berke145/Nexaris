@@ -19,6 +19,56 @@ local function logError(message)
 	end
 end
 
+-- These are the temporary VIP benefits from the referenced VIP system.
+-- Keep the storage key ranges in sync with Player::addOutfit/tameMount in player.cpp.
+local vipOutfits = {963, 965, 967, 969, 971, 973, 975, 962, 964, 966, 968, 970, 972, 974}
+local vipMounts = {168, 169, 170}
+local vipOutfitStorageBase = 2000000000
+local vipMountStorageBase = 2000001000
+
+function SyncPlayerVIPBenefits(player)
+	local active = player:isVIP()
+	for _, lookType in ipairs(vipOutfits) do
+		local storageKey = vipOutfitStorageBase + lookType
+		if active then
+			if not player:hasOutfit(lookType, 0) then
+				player:addOutfit(lookType)
+				player:setStorageValue(storageKey, 1)
+			end
+		elseif player:getStorageValue(storageKey) == 1 then
+			player:removeOutfit(lookType)
+			player:setStorageValue(storageKey, -1)
+		end
+	end
+
+	for _, mountId in ipairs(vipMounts) do
+		local storageKey = vipMountStorageBase + mountId
+		if active then
+			if not player:hasMount(mountId) then
+				if player:addMount(mountId) then
+					player:setStorageValue(storageKey, 1)
+				end
+			end
+		elseif player:getStorageValue(storageKey) == 1 then
+			player:removeMount(mountId)
+			player:setStorageValue(storageKey, -1)
+		end
+	end
+end
+
+local vipBenefitSync = GlobalEvent("VIPBenefitSync")
+function vipBenefitSync.onThink(interval)
+	for _, player in ipairs(Game.getPlayers()) do
+		local ok, err = pcall(SyncPlayerVIPBenefits, player)
+		if not ok then
+			logError("[GameStore] VIP benefit refresh failed for " .. player:getName() .. ": " .. tostring(err))
+		end
+	end
+	return true
+end
+vipBenefitSync:interval(30000)
+vipBenefitSync:register()
+
 --- Fulfill store purchase delivery for offers backed by Lua subsystems.
 --- Called synchronously by C++ StoreService through LuaScriptInterface.
 --- @param player Player The player receiving the purchase.
@@ -34,6 +84,22 @@ function StoreDeliverLuaOffer(player, offerType, value, displayId, extraName, ex
 	end
 
 	offerType = tostring(offerType or ""):lower()
+
+	if offerType == "viptime" then
+		if value <= 0 or value > 36500 then
+			return "Invalid VIP duration."
+		end
+		if not player:addVIPDays(value) then
+			return "Failed to update VIP time."
+		end
+		local ok, err = pcall(SyncPlayerVIPBenefits, player)
+		if not ok then
+			logError("[GameStore] VIP time was purchased, but benefit refresh failed: " .. tostring(err))
+		end
+		player:sendStats()
+		player:sendTextMessage(MESSAGE_INFO_DESCR, string.format("%d days of VIP Time have been added to your account.", value))
+		return nil
+	end
 
 	-- TaskBoard timed bounty kill boost
 	if offerType == "bounty_kill_boost" then

@@ -2002,6 +2002,20 @@ const std::vector<ZoneId>& Creature::getZoneIds() const
 
 void Creature::setStorageValue(uint32_t key, std::optional<int64_t> value)
 {
+	if (!g_dispatcher.isDispatcherThread()) {
+		auto selfRef = getSharedCreature(this);
+		if (!selfRef) {
+			return;
+		}
+
+		g_dispatcher.addTask([selfRef = std::move(selfRef), key, value]() {
+			if (!selfRef->isRemoved()) {
+				selfRef->setStorageValue(key, value);
+			}
+		});
+		return;
+	}
+
 	auto oldValue = getStorageValue(key);
 
 	auto normalize = [](int64_t v) -> std::optional<int64_t> {

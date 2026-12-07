@@ -191,6 +191,31 @@ function Player.addPremiumDays(self, days) return self:addPremiumTime(days * 864
 
 function Player.removePremiumDays(self, days) return self:removePremiumTime(days * 86400) end
 
+function Player.getVIPTime(self) return math.max(0, self:getVIPEndsAt() - os.time()) end
+function Player.getVIPDays(self) return math.floor(self:getVIPTime() / 86400) end
+
+function Player.setVIPTime(self, seconds)
+	seconds = math.max(0, tonumber(seconds) or 0)
+	return self:setVIPEndsAt(os.time() + seconds)
+end
+
+function Player.addVIPTime(self, seconds)
+	seconds = math.max(0, tonumber(seconds) or 0)
+	return self:setVIPEndsAt(math.max(os.time(), self:getVIPEndsAt()) + seconds)
+end
+
+function Player.removeVIPTime(self, seconds)
+	seconds = math.max(0, tonumber(seconds) or 0)
+	local currentEnd = self:getVIPEndsAt()
+	if currentEnd <= os.time() then
+		return self:setVIPEndsAt(0)
+	end
+	return self:setVIPEndsAt(math.max(os.time(), currentEnd - seconds))
+end
+
+function Player.addVIPDays(self, days) return self:addVIPTime((tonumber(days) or 0) * 86400) end
+function Player.removeVIPDays(self, days) return self:removeVIPTime((tonumber(days) or 0) * 86400) end
+
 function Player.isPremium(self)
 	return self:getPremiumTime() > 0 or configManager.getBoolean(configKeys.FREE_PREMIUM) or
 		       self:hasFlag(PlayerFlag_IsAlwaysPremium)
@@ -516,10 +541,15 @@ do
 		if staminaMinutes == 0 then return end
 
 		local playerId = player:getId()
-		if not nextUseStaminaTime[playerId] then nextUseStaminaTime[playerId] = 0 end
-
 		local currentTime = os.time()
-		local timePassed = currentTime - nextUseStaminaTime[playerId]
+		local nextUseTime = nextUseStaminaTime[playerId]
+		if not nextUseTime then
+			-- Start a fresh online-use interval instead of treating the unset timer as epoch time.
+			nextUseStaminaTime[playerId] = currentTime + 60
+			return
+		end
+
+		local timePassed = currentTime - nextUseTime
 		if timePassed <= 0 then return end
 
 		if timePassed > 60 then
@@ -541,15 +571,28 @@ do
 	function Player:updateStamina()
 		if not configManager.getBoolean(configKeys.STAMINA_SYSTEM) then return false end
 
+		local oldStaminaMinutes = self:getStamina()
+		local oldStaminaRate = self:getExperienceRate(ExperienceRateType.STAMINA)
+		local oldXpBoostTime = self.getXpBoostTime and self:getXpBoostTime() or 0
+
 		useStamina(self)
 
 		local staminaMinutes = self:getStamina()
-		if staminaMinutes > 2400 and self:isPremium() then
+		if staminaMinutes > 2340 and self:isPremium() then
 			self:setExperienceRate(ExperienceRateType.STAMINA, 150)
 		elseif staminaMinutes <= 840 then
 			self:setExperienceRate(ExperienceRateType.STAMINA, 50)
 		else
 			self:setExperienceRate(ExperienceRateType.STAMINA, 100)
+		end
+
+		-- setStamina()/setXpBoostTime() send stats immediately, before the stamina
+		-- experience rate above is recalculated. Send one final snapshot so the
+		-- client receives stamina, XP boost time, and the matching rate together.
+		if self:getStamina() ~= oldStaminaMinutes or
+		   self:getExperienceRate(ExperienceRateType.STAMINA) ~= oldStaminaRate or
+		   (self.getXpBoostTime and self:getXpBoostTime() ~= oldXpBoostTime) then
+			self:sendStats()
 		end
 		return true
 	end

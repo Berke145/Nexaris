@@ -36,6 +36,7 @@ constexpr uint8_t ASTRA_LOGIN_CAPABILITIES_MARKER = 0xA3;
 constexpr uint8_t ASTRA_LOGIN_CAST_LIST_VERSION = 1;
 constexpr uint8_t ASTRA_LOGIN_CAPABILITIES_VERSION = 1;
 constexpr uint8_t ASTRA_LOGIN_CAPABILITY_DAILY_REWARD = 1U << 0;
+constexpr uint8_t ASTRA_LOGIN_CAPABILITY_VIP_TIME = 1U << 1;
 constexpr size_t ASTRA_LOGIN_CAST_LIST_LIMIT = std::numeric_limits<uint8_t>::max();
 constexpr std::string_view ASTRA_LOGIN_CAST_LIST_REQUEST = "__astra_casts_v1__";
 constexpr std::string_view FONTICAK_LOGIN_BOOSTED_REQUEST = "__fonticak_boosted_v1__";
@@ -580,6 +581,17 @@ void ProtocolLogin::getCharacterList(std::string_view accountName, std::string_v
 		}
 	}
 
+	if (isAstraClient_ && (astraLoginCapabilities_ & ASTRA_LOGIN_CAPABILITY_VIP_TIME) != 0) {
+		const time_t currentTime = time(nullptr);
+		uint16_t vipDays = 0;
+		if (account.vipEndsAt > currentTime) {
+			const auto remainingSeconds = static_cast<uint64_t>(account.vipEndsAt - currentTime);
+			const auto remainingDays = (remainingSeconds + 86399) / 86400;
+			vipDays = static_cast<uint16_t>(std::min<uint64_t>(remainingDays, std::numeric_limits<uint16_t>::max()));
+		}
+		output->add<uint16_t>(vipDays);
+	}
+
 	if (isAstraClient || isFonticakClient_) {
 		addAstraLoginBoostedInfo(output);
 	}
@@ -793,7 +805,8 @@ void ProtocolLogin::onRecvFirstMessage(NetworkMessage& msg)
 		    msg.getBufferPosition() + markerLength + sizeof(uint8_t) <= msg.getLength()) {
 			const auto marker = msg.getString(markerLength);
 			if (marker == ASTRA_LOGIN_CAPABILITIES_REQUEST_MARKER) {
-				astraLoginCapabilities_ = msg.getByte() & ASTRA_LOGIN_CAPABILITY_DAILY_REWARD;
+				astraLoginCapabilities_ = msg.getByte() &
+				    (ASTRA_LOGIN_CAPABILITY_DAILY_REWARD | ASTRA_LOGIN_CAPABILITY_VIP_TIME);
 			}
 		}
 	}

@@ -19,7 +19,7 @@ local function getCraftStep(item)
 end
 
 -- Validates the next progression step and returns its configured costs.
-function Rarity.canCraftItem(player, item, enhanced)
+function Rarity.canCraftItem(player, item, enhanced, protected)
     if not player or not player:isPlayer() or not item or not item:isItem() then
         return false, "Invalid player or item."
     end
@@ -55,35 +55,27 @@ function Rarity.canCraftItem(player, item, enhanced)
         return false, "Craft progression is not configured for this rarity step."
     end
 
-    local reqEssence = tonumber(step.ESSENCE_COST)
-    if not reqEssence or reqEssence < 0 then
-        return false, "Craft Essence cost is not configured for this rarity step."
+    local canLoseTier = currentTier > Rarity.TIERS.COMMON
+    if protected and not canLoseTier then
+        return false, "This item cannot lose a rarity tier."
     end
-
-    local reqGold = 0
-    local successChance = tonumber(cfg.NORMAL_SUCCESS_CHANCE)
-    if enhanced then
-        reqGold = tonumber(step.ENHANCED_GOLD_COST)
-        successChance = tonumber(cfg.ENHANCED_SUCCESS_CHANCE)
-        if not reqGold or reqGold < 0 then
-            return false, "Enhanced Gold cost is not configured for this rarity step."
-        end
+    local baseDust = tonumber(step.BASE_DUST_COST)
+    local optionCost = tonumber(step.DUST_PER_OPTION)
+    local reqGold = tonumber(step.GOLD_COST)
+    local successChance = tonumber(enhanced and cfg.ENHANCED_SUCCESS_CHANCE or cfg.NORMAL_SUCCESS_CHANCE)
+    local lossChance = tonumber(protected and cfg.PROTECTED_LOSS_CHANCE or cfg.TIER_LOSS_CHANCE)
+    if not baseDust or baseDust <= 0 or not optionCost or optionCost <= 0 or not reqGold or reqGold <= 0
+        or not successChance or successChance < 0 or successChance > 100
+        or not lossChance or lossChance < 0 or lossChance > 100 then
+        return false, "Craft costs or chances are not configured for this tier."
     end
-    if not successChance or successChance < 0 or successChance > 100 then
-        return false, "Craft success chance is not configured correctly."
-    end
-
+    local reqEssence = baseDust + optionCost * ((enhanced and 1 or 0) + (protected and 1 or 0))
     local currentEssence = Rarity.getEssence(player, targetTier)
     if currentEssence < reqEssence then
         return false, string.format("You need %d Magical Dust (you have %d).", reqEssence, currentEssence)
     end
-
-    -- Normal Craft deliberately skips every Gold check.
-    if enhanced then
-        local playerGold = player:getMoney() + player:getBankBalance()
-        if playerGold < reqGold then
-            return false, string.format("You need %d Gold for Enhanced Craft (you have %d).", reqGold, playerGold)
-        end
+    if player:getMoney() + player:getBankBalance() < reqGold then
+        return false, string.format("You need %d gold for this craft.", reqGold)
     end
 
     return true, {
@@ -92,45 +84,38 @@ function Rarity.canCraftItem(player, item, enhanced)
         essenceCost = reqEssence,
         goldCost = reqGold,
         successChance = successChance,
+        lossChance = canLoseTier and lossChance or 0,
         enhanced = enhanced == true,
         hadRarityAttribute = item:getCustomAttribute("rarity_tier") ~= nil
     }
 end
 
 -- A valid attempt consumes its configured resources even when the roll fails.
-function Rarity.craftItem(player, item, enhanced)
+function Rarity.craftItem(player, item, enhanced, protected)
     enhanced = enhanced == true
-    local canCraft, craftInfo = Rarity.canCraftItem(player, item, enhanced)
+    local canCraft, craftInfo = Rarity.canCraftItem(player, item, enhanced, protected)
     if not canCraft then
         return false, craftInfo
     end
 
-    local deductedEssence = true
-    if craftInfo.essenceCost > 0 then
-        deductedEssence = Rarity.removeEssence(player, craftInfo.targetTier, craftInfo.essenceCost)
+    if not player:removeMoneyBank(craftInfo.goldCost) then
+        return false, "Failed to pay the craft cost."
     end
-    if not deductedEssence then
-        return false, "Failed to deduct essence balance."
-    end
-
-    if craftInfo.enhanced and craftInfo.goldCost > 0 and not player:removeMoneyBank(craftInfo.goldCost) then
-        if craftInfo.essenceCost > 0 then
-            Rarity.addEssence(player, craftInfo.targetTier, craftInfo.essenceCost)
-        end
-        return false, "Failed to deduct Gold. No resources were consumed."
+    if craftInfo.essenceCost > 0 and not Rarity.removeEssence(player, craftInfo.targetTier, craftInfo.essenceCost) then
+        player:setBankBalance(player:getBankBalance() + craftInfo.goldCost)
+        return false, "Magical Dust could not be consumed. The gold was returned to your bank."
     end
 
     local oldName = item:getName()
     local itemId = item:getId()
     local succeeded = math.random(100) <= craftInfo.successChance
-    local resultTier
+    local resultTier = craftInfo.hadRarityAttribute and craftInfo.currentTier or nil
 
     if succeeded then
         Rarity.applyTierToItem(item, craftInfo.targetTier, true)
         resultTier = craftInfo.targetTier
-    elseif craftInfo.hadRarityAttribute then
-        -- Drop one tier from the attempted target.
-        resultTier = math.max(Rarity.TIERS.COMMON, craftInfo.targetTier - 1)
+    elseif craftInfo.lossChance > 0 and math.random(100) <= craftInfo.lossChance then
+        resultTier = craftInfo.currentTier - 1
         local existingBonuses = Rarity.getBonuses(item)
         Rarity.setItemTier(item, resultTier)
         local maxSlots = Rarity.TIER_INFO[resultTier].maxSlots
@@ -138,11 +123,6 @@ function Rarity.craftItem(player, item, enhanced)
             local bonus = slot <= maxSlots and existingBonuses[slot] or nil
             Rarity.setBonus(item, slot, bonus and bonus.id or nil, bonus and bonus.val or nil)
         end
-    else
-        -- Blank -> Common failure remains blank.
-        resultTier = nil
-        Rarity.clearBonuses(item)
-        item:removeCustomAttribute("rarity_tier")
     end
 
     local resultName = succeeded and Rarity.TIER_INFO[craftInfo.targetTier].name or "Blank"
@@ -184,12 +164,6 @@ function Rarity.craftItem(player, item, enhanced)
     end
 
     local downgradedTo = resultTier and Rarity.TIER_INFO[resultTier].name or "Blank"
-    local resourceMessage
-    if craftInfo.enhanced then
-        resourceMessage = string.format("%d Essence and %d Gold were consumed", craftInfo.essenceCost, craftInfo.goldCost)
-    else
-        resourceMessage = string.format("%d Essence was consumed; no Gold was consumed", craftInfo.essenceCost)
-    end
     return false, {
         item = item,
         itemName = oldName,
@@ -198,10 +172,7 @@ function Rarity.craftItem(player, item, enhanced)
         successChance = craftInfo.successChance,
         essenceCost = craftInfo.essenceCost,
         goldCost = craftInfo.goldCost,
-        message = string.format("Craft failed (%d%% chance). %s was downgraded to %s. %s.",
-            craftInfo.successChance,
-            oldName,
-            downgradedTo,
-            resourceMessage)
+        message = string.format("Craft failed. Resulting rarity: %s. Spent %d gold and %d Magical Dust.",
+            downgradedTo, craftInfo.goldCost, craftInfo.essenceCost)
     }
 end

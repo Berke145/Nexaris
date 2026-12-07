@@ -631,6 +631,8 @@ public:
 	bool isAccessPlayer() const { return group->access; }
 	bool isPremium() const;
 	void setPremiumTime(time_t premiumEndsAt);
+	bool isVIP() const;
+	void setVIPTime(time_t vipEndsAt);
 
 	// Token Protection System
 	bool isTokenProtected() const { return tokenProtected; }
@@ -1755,6 +1757,7 @@ public:
 	Thing* getThing(size_t index) const override;
 
 	auto getPremiumEndsAt() const { return premiumEndsAt; }
+	auto getVIPEndsAt() const { return vipEndsAt; }
 
 	void setLoginPosition(const Position& loginPos) { loginPosition = loginPos; }
 
@@ -1914,6 +1917,7 @@ private:
 	bool removalInProgress = false;
 	time_t lastLogout = 0;
 	time_t premiumEndsAt = 0;
+	time_t vipEndsAt = 0;
 
 	uint64_t experience = 0;
 	uint64_t manaSpent = 0;

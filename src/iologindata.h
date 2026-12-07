@@ -95,6 +95,7 @@ public:
 	static void removeVIPEntry(uint32_t accountId, uint32_t guid);
 
 	static bool updatePremiumTime(uint32_t accountId, time_t endTime);
+	static bool updateVIPTime(uint32_t accountId, time_t endTime);
 
 	static uint64_t getTibiaCoins(uint32_t accountId);
 	static void updateTibiaCoins(uint32_t accountId, uint64_t tibiaCoins);

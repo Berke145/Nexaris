@@ -2516,13 +2516,31 @@ ReturnValue Game::internalMoveItem(Cylinder* fromCylinder, Cylinder* toCylinder,
 	const auto destinationRef = retainCylinder(toCylinder);
 	const auto destinationItemRef = getItemSharedRef(toItem);
 
+	Creature* destinationQueryActor = actor;
 	if (actorPlayer) {
 		const ReturnValue storeInboxLockRet = getStoreInboxLockedItemMoveReturn(item);
 		if (storeInboxLockRet != RETURNVALUE_NOERROR) {
 			return storeInboxLockRet;
 		}
 
-		if (isInsideStoreInbox(toCylinder)) {
+		const Item* destination = toCylinder->getItem();
+		if (destination && destination->getID() == ITEM_LOOT_POUCH &&
+		    actorPlayer->findGoldPouch() == toCylinder) {
+			const auto* source = dynamic_cast<const Container*>(fromCylinder);
+			const auto* corpse = getQuickLootCorpseContainer(source);
+			if (!corpse || (!dynamic_cast<const Tile*>(corpse->getParent()) && !getBrowseFieldTile(corpse->getParent())) ||
+			    corpse->getID() == ITEM_MALE_CORPSE || corpse->getID() == ITEM_FEMALE_CORPSE ||
+			    isInsideRewardContainer(fromCylinder)) {
+				return RETURNVALUE_NOTPOSSIBLE;
+			}
+			const ReturnValue permission = getQuickLootContainerReturn(actorPlayer, source);
+			if (permission != RETURNVALUE_NOERROR) {
+				return permission;
+			}
+			// Use the same pouch insertion path as quick loot, only after checking
+			// the corpse and destination. Removal and move events keep the actor.
+			destinationQueryActor = nullptr;
+		} else if (isInsideStoreInbox(toCylinder)) {
 			return RETURNVALUE_NOTPOSSIBLE;
 		}
 	}
@@ -2571,12 +2589,6 @@ ReturnValue Game::internalMoveItem(Cylinder* fromCylinder, Cylinder* toCylinder,
 		if (toContainer->isRewardCorpse() || toContainer->getID() == ITEM_REWARD_CONTAINER) {
 			return RETURNVALUE_NOTPOSSIBLE;
 		}
-
-		if (actorPlayer && toContainer->getID() == ITEM_GOLD_POUCH) {
-			if (isInsideStoreInbox(toContainer)) {
-				return RETURNVALUE_NOTPOSSIBLE;
-			}
-		}
 	}
 
 	if (Container* itemContainer = dynamic_cast<Container*>(item)) {
@@ -2586,7 +2598,7 @@ ReturnValue Game::internalMoveItem(Cylinder* fromCylinder, Cylinder* toCylinder,
 	}
 
 	// check if we can add this item
-	ReturnValue ret = toCylinder->queryAdd(index, *item, count, flags, actor);
+	ReturnValue ret = toCylinder->queryAdd(index, *item, count, flags, destinationQueryActor);
 	if (ret == RETURNVALUE_NEEDEXCHANGE) {
 		// Reward containers are read-only destinations. An equipment swap would
 		// otherwise move the currently equipped item back into the reward container.

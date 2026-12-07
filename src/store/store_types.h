@@ -19,6 +19,7 @@ enum class StoreOfferType : uint8_t
 	Outfit,
 	Mount,
 	Premium,
+	VipTime,
 	BattlePass,
 	ExpBoost,
 	Blessing,

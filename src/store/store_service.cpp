@@ -376,6 +376,7 @@ std::string StoreService::deliverOffer(Player& player, const StoreOffer& offer,
 			return deliverHirelingOutfit(player, offer);
 
 		// Types that must be delivered via Lua callback (subsystems only in Lua).
+		case StoreOfferType::VipTime:
 		case StoreOfferType::BattlePass:
 		case StoreOfferType::PreyWildcard:
 		case StoreOfferType::BountyKillBoost:

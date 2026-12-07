@@ -194,6 +194,8 @@ local function sendForgeState(player, actionResponse, message, isSuccess, craftA
         config = {
             -- All tier-keyed tables converted to string keys to avoid sparse-array error
             craftTransitions      = tierTableToStr(Rarity.FORGE_CONFIG.CRAFT.TRANSITIONS),
+            craftLossChance       = Rarity.FORGE_CONFIG.CRAFT.TIER_LOSS_CHANCE,
+            craftProtectedLossChance = Rarity.FORGE_CONFIG.CRAFT.PROTECTED_LOSS_CHANCE,
             craftNormalSuccessChance = Rarity.FORGE_CONFIG.CRAFT.NORMAL_SUCCESS_CHANCE,
             craftEnhancedEnabled  = Rarity.FORGE_CONFIG.CRAFT.ENHANCED_ENABLED,
             craftEnhancedSuccessChance = Rarity.FORGE_CONFIG.CRAFT.ENHANCED_SUCCESS_CHANCE,
@@ -321,6 +323,11 @@ function forgeEvent.onExtendedOpcode(player, opcode, buffer)
     -- CRAFT ACTION (Advance one rarity progression step)
     if action == "craft" then
         local itemUid = tonumber(data.itemUid)
+        if data.fusionPricing ~= 3 then
+            Rarity.setForgeLock(player, false)
+            sendForgeState(player, "craft", "Update your client to view the current craft costs.", false, false)
+            return true
+        end
         local enhanced = data.enhanced == true
         local item = findItemInPlayer(player, itemUid)
         if not item then
@@ -329,7 +336,7 @@ function forgeEvent.onExtendedOpcode(player, opcode, buffer)
             return true
         end
 
-        local ok, res = Rarity.craftItem(player, item, enhanced)
+        local ok, res = Rarity.craftItem(player, item, enhanced, data.protected == true)
         Rarity.setForgeLock(player, false)
         if ok then
             sendForgeState(player, "craft", res.message, true, true, res)

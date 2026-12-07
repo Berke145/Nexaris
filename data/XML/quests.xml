@@ -11,4 +11,96 @@
 			<missionstate id="5" description="Example description 2" />
 		</mission>
 	</quest>
+	<quest name="Yalaharian Addons" startstorageid="20000" startstoragevalue="0">
+		<mission name="Claim your reward" storageid="20000" startvalue="0" endvalue="1">
+			<missionstate id="0" description="At level 150 or higher, claim both Yalaharian outfit addons." />
+			<missionstate id="1" description="You claimed both Yalaharian outfit addons." />
+		</mission>
+	</quest>
+	<quest name="Beginners Treasure" startstorageid="20001" startstoragevalue="0">
+		<mission name="20 Crystal Coins" storageid="20001" startvalue="0" endvalue="1">
+			<missionstate id="0" description="You haven't found the treasure yet. Open the chest to claim your coins." />
+			<missionstate id="1" description="You have found 20 crystal coins in the treasure chest." />
+		</mission>
+		<mission name="500,000 XP" storageid="20001" startvalue="0" endvalue="1">
+			<missionstate id="0" description="You haven't completed the quest yet. Open the treasure chest to earn 500,000 XP." />
+			<missionstate id="1" description="You have earned 500,000 XP for finding the treasure." />
+		</mission>
+		<mission name="Citizen Outfit Addons" storageid="20001" startvalue="0" endvalue="1">
+			<missionstate id="0" description="You haven't claimed the Citizen outfit addons yet. Both addons await you in the treasure chest." />
+			<missionstate id="1" description="You have unlocked both addons for the Citizen outfit." />
+		</mission>
+	</quest>
+	<quest name="Crown Equipment" startstorageid="20002" startstoragevalue="0">
+		<mission name="Claim your reward" storageid="20002" startvalue="0" endvalue="1">
+			<missionstate id="0" description="At level 8 or higher, claim a crown helmet, crown armor, crown legs and 500,000 XP." />
+			<missionstate id="1" description="You claimed a crown helmet, crown armor, crown legs and 500,000 XP." />
+		</mission>
+	</quest>
+	<quest name="Mage Equipment" startstorageid="20003" startstoragevalue="0">
+		<mission name="Claim your reward" storageid="20003" startvalue="0" endvalue="1">
+			<missionstate id="0" description="At level 8 or higher, claim a hat of the mad, blue legs, a spellbook of lost souls and 500,000 XP." />
+			<missionstate id="1" description="You claimed a hat of the mad, blue legs, a spellbook of lost souls and 500,000 XP." />
+		</mission>
+	</quest>
+	<quest name="Demon Equipment" startstorageid="20004" startstoragevalue="0">
+		<mission name="Claim your reward" storageid="20004" startvalue="0" endvalue="1">
+			<missionstate id="0" description="At level 80 or higher, claim a demon helmet, a demon shield, steel boots and 1,000,000 XP." />
+			<missionstate id="1" description="You claimed a demon helmet, a demon shield, steel boots and 1,000,000 XP." />
+		</mission>
+	</quest>
+	<quest name="Wayfarer Addons" startstorageid="20005" startstoragevalue="0">
+		<mission name="Claim your reward" storageid="20005" startvalue="0" endvalue="1">
+			<missionstate id="0" description="At level 150 or higher, claim both Wayfarer outfit addons." />
+			<missionstate id="1" description="You claimed both Wayfarer outfit addons." />
+		</mission>
+	</quest>
+	<quest name="Soft Boots" startstorageid="20006" startstoragevalue="0">
+		<mission name="Claim your reward" storageid="20006" startvalue="0" endvalue="1">
+			<missionstate id="0" description="At level 150 or higher, claim a pair of soft boots." />
+			<missionstate id="1" description="You claimed a pair of soft boots." />
+		</mission>
+	</quest>
+	<quest name="Backpack of Holding" startstorageid="20007" startstoragevalue="0">
+		<mission name="Claim your reward" storageid="20007" startvalue="0" endvalue="1">
+			<missionstate id="0" description="At level 150 or higher, claim a backpack of holding." />
+			<missionstate id="1" description="You claimed a backpack of holding." />
+		</mission>
+	</quest>
+	<quest name="Frozen Starlight" startstorageid="20008" startstoragevalue="0">
+		<mission name="Claim your reward" storageid="20008" startvalue="0" endvalue="1">
+			<missionstate id="0" description="At level 150 or higher, claim a frozen starlight." />
+			<missionstate id="1" description="You claimed a frozen starlight." />
+		</mission>
+	</quest>
+	<quest name="Stuffed Dragon" startstorageid="20009" startstoragevalue="0">
+		<mission name="Claim your reward" storageid="20009" startvalue="0" endvalue="1">
+			<missionstate id="0" description="At level 150 or higher, claim a stuffed dragon." />
+			<missionstate id="1" description="You claimed a stuffed dragon." />
+		</mission>
+	</quest>
+	<quest name="Engraved Wedding Ring" startstorageid="20010" startstoragevalue="0">
+		<mission name="Claim your reward" storageid="20010" startvalue="0" endvalue="1">
+			<missionstate id="0" description="At level 150 or higher, claim an engraved wedding ring." />
+			<missionstate id="1" description="You claimed an engraved wedding ring." />
+		</mission>
+	</quest>
+	<quest name="Bed Decoration" startstorageid="20011" startstoragevalue="0">
+		<mission name="Claim your reward" storageid="20011" startvalue="0" endvalue="1">
+			<missionstate id="0" description="At level 250 or higher, claim a bed decoration kit." />
+			<missionstate id="1" description="You claimed a bed decoration kit." />
+		</mission>
+	</quest>
+	<quest name="Mexcalibur" startstorageid="20012" startstoragevalue="0">
+		<mission name="Claim your reward" storageid="20012" startvalue="0" endvalue="1">
+			<missionstate id="0" description="At level 400 or higher, claim Mexcalibur." />
+			<missionstate id="1" description="You claimed Mexcalibur." />
+		</mission>
+	</quest>
+	<quest name="The Annihilator" startstorageid="20013" startstoragevalue="0">
+		<mission name="Claim your reward" storageid="20013" startvalue="0" endvalue="1">
+			<missionstate id="0" description="At level 100 or higher, claim one reward from the four Annihilator chests." />
+			<missionstate id="1" description="You claimed one reward from the four Annihilator chests." />
+		</mission>
+	</quest>
 </quests>

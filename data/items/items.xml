@@ -47145,7 +47145,7 @@
 		<attribute key="loottype" value="tool" />
 	</item>
 	<item id="23721" article="a" name="loot pouch">
-		<attribute key="description" value="A special pouch that collects items through Quick Loot." />
+		<attribute key="description" value="Collects Quick Loot. You can also drag loot here from a monster corpse you may loot." />
 		<attribute key="containersize" value="30" />
 	</item>
 	<item id="23722" article="a" name="gold converter">
@@ -87359,5 +87359,16 @@
 		<attribute key="weight" value="100"/>
 		<attribute key="primarytype" value="valuables" />
 		<attribute key="loottype" value="valuable" />
+	</item>
+	<item id="54752" article="an" name="energy backpack">
+		<attribute key="containersize" value="24" />
+		<attribute key="weight" value="2160" />
+		<attribute key="imbuementslot" value="1">
+			<attribute key="increase capacity" value="3" />
+		</attribute>
+		<attribute key="script" value="moveevent">
+			<attribute key="slot" value="backpack" />
+		</attribute>
+		<attribute key="primarytype" value="containers" />
 	</item>
 </items>

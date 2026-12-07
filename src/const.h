@@ -1012,8 +1012,9 @@ enum class GameFeature : uint8_t {
 	AstraBestiaryBannerCreatureData = 151,
 	AstraExtendedSpellIds = 152,
 	AstraShopBuyAmountU16 = 153,
+	AstraExperienceBonusDetails = 154,
 
-	Last = 153
+	Last = 154
 };
 
 enum ContainerSpecialType : uint8_t

@@ -279,4 +279,5 @@
 	<mount id="250" clientid="1919" name="Flame Bear" speed="20" premium="no" />
 	<mount id="251" clientid="1934" name="Reliable Ram" speed="20" premium="no" />	
 	<mount id="252" clientid="1935" name="Guardian Lion" speed="20" premium="no" />
+	<mount id="253" clientid="1975" name="Radiant Nimbus" speed="20" premium="no" />
 </mounts>

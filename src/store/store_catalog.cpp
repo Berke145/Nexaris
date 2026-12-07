@@ -32,6 +32,7 @@ constexpr OfferTypeEntry offerTypeTable[] = {
     {"outfit", StoreOfferType::Outfit},
     {"mount", StoreOfferType::Mount},
     {"premium", StoreOfferType::Premium},
+    {"viptime", StoreOfferType::VipTime},
     {"battlepass", StoreOfferType::BattlePass},
     {"expboost", StoreOfferType::ExpBoost},
     {"xpboost", StoreOfferType::ExpBoost},
@@ -527,6 +528,14 @@ std::shared_ptr<const StoreCatalog> StoreCatalog::loadFromXML(std::string_view p
 				if (offer.value <= 0 || offer.value > 36500) {
 					LOG_ERROR(fmt::format(
 					    "[StoreCatalog::loadFromXML] Offer id={} has invalid premium days value {}.",
+					    offer.id, offer.value));
+					hasFatalError = true;
+					continue;
+				}
+			} else if (offer.type == StoreOfferType::VipTime) {
+				if (offer.value <= 0 || offer.value > 36500) {
+					LOG_ERROR(fmt::format(
+					    "[StoreCatalog::loadFromXML] Offer id={} has invalid VIP days value {}.",
 					    offer.id, offer.value));
 					hasFatalError = true;
 					continue;

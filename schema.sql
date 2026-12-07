@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS `accounts` (
   `recovery_key_hash` char(40) DEFAULT NULL,
   `type` int NOT NULL DEFAULT '1',
   `premium_ends_at` int unsigned NOT NULL DEFAULT '0',
+  `vip_ends_at` bigint unsigned NOT NULL DEFAULT '0',
   `email` varchar(255) NOT NULL DEFAULT '',
   `creation` int NOT NULL DEFAULT '0',
   `tibia_coins` int unsigned NOT NULL DEFAULT '0',

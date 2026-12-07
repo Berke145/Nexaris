@@ -2310,6 +2310,20 @@ std::optional<Player::BestiaryKillResult> Player::takePendingBestiaryKill(uint32
 
 void Player::setStorageValue(const uint32_t key, const std::optional<int64_t> value)
 {
+	if (!g_dispatcher.isDispatcherThread()) {
+		auto selfRef = std::dynamic_pointer_cast<Player>(weak_from_this().lock());
+		if (!selfRef) {
+			return;
+		}
+
+		g_dispatcher.addTask([selfRef = std::move(selfRef), key, value]() {
+			if (!selfRef->isRemoved()) {
+				selfRef->setStorageValue(key, value);
+			}
+		});
+		return;
+	}
+
 	const auto oldValue = getStorageValue(key);
 	Creature::setStorageValue(key, value);
 
@@ -3001,7 +3015,7 @@ void Player::onChangeZone(ZoneType_t zone)
 			staminaPzTicks = 0;
 			if (staminaMinutes < 2520) {
 				staminaPzActive = true;
-				uint32_t delay = (staminaMinutes > 2400) ? staminaPzGreenDelayMs / (60 * 1000) : staminaPzOrangeDelayMs / (60 * 1000);
+				uint32_t delay = (staminaMinutes > 2340) ? staminaPzGreenDelayMs / (60 * 1000) : staminaPzOrangeDelayMs / (60 * 1000);
 				uint32_t gain = ConfigManager::getInteger(ConfigManager::STAMINA_PZ_GAIN);
 				sendTextMessage(MESSAGE_STATUS_SMALL, fmt::format("You're in the protection zone. Every {} minutes, gain {} stamina.", delay, gain));
 			} else {
@@ -3064,7 +3078,7 @@ void Player::updateStaminaRegen(int64_t timePassed)
 		staminaPzTicks += timePassed;
 		
 		// Calculate delay based on current stamina level (cached for efficiency)
-		uint32_t delayMs = (staminaMinutes > 2400) ? staminaPzGreenDelayMs : staminaPzOrangeDelayMs;
+		uint32_t delayMs = (staminaMinutes > 2340) ? staminaPzGreenDelayMs : staminaPzOrangeDelayMs;
 		
 		if (staminaPzTicks >= delayMs) {
 			staminaPzTicks -= delayMs;
@@ -6524,30 +6538,21 @@ bool Player::hasOutfit(uint32_t lookType, uint8_t addons)
 
 void Player::addOutfit(uint16_t lookType, uint8_t addons)
 {
-	for (auto& [outfit, addon] : outfits) {
-		if (outfit == lookType) {
-			const uint8_t newAddons = addons & ~addon;
-			addon |= addons;
-			if (!isLoading() && newAddons != 0) {
-				const Outfit* outfitInfo = Outfits::getInstance().getOutfitByLookType(lookType, sex);
-				if (outfitInfo) {
-					if ((newAddons & 1) != 0) {
-						sendScreenshotAndBannerUnlockedCosmetic(outfitInfo->name, lookType, 1);
-					}
-					if ((newAddons & 2) != 0) {
-						sendScreenshotAndBannerUnlockedCosmetic(outfitInfo->name, lookType, 2);
-					}
-				}
-			}
-			return;
-		}
+	// If a VIP-temporary outfit becomes a real unlock while the player is online,
+	// keep it after VIP expires. The VIP sync script sets this marker after its own grant.
+	if (!isLoading() && lookType >= 962 && lookType <= 975) {
+		setStorageValue(2000000000u + lookType, std::nullopt);
 	}
-	outfits.emplace(lookType, addons);
-	if (!isLoading()) {
-		const Outfit* outfitInfo = Outfits::getInstance().getOutfitByLookType(lookType, sex);
-		if (outfitInfo) {
-			sendScreenshotAndBannerUnlockedCosmetic(outfitInfo->name, lookType, 0);
-		}
+	auto [it, inserted] = outfits.try_emplace(lookType, 0);
+	const uint8_t newAddons = (addons & ~it->second) & 3;
+	it->second |= addons;
+	if (isLoading() || (!inserted && newAddons == 0)) {
+		return;
+	}
+
+	if (const Outfit* outfitInfo = Outfits::getInstance().getOutfitByLookType(lookType, sex)) {
+		// Cosmetic kind 3 is reserved for mounts. Kind 4 represents both addons.
+		sendScreenshotAndBannerUnlockedCosmetic(outfitInfo->name, lookType, newAddons == 3 ? 4 : newAddons);
 	}
 }
 
@@ -7043,6 +7048,13 @@ bool Player::isPremium() const
 
 void Player::setPremiumTime(time_t premiumEndsAt) { this->premiumEndsAt = premiumEndsAt; }
 
+bool Player::isVIP() const
+{
+	return vipEndsAt > time(nullptr);
+}
+
+void Player::setVIPTime(time_t vipEndsAt) { this->vipEndsAt = vipEndsAt; }
+
 bool Player::checkChainSystem() const
 {
 	if (!ConfigManager::getBoolean(ConfigManager::CHAIN_SYSTEM_ENABLED)) {
@@ -7382,6 +7394,10 @@ bool Player::tameMount(uint16_t mountId)
 	}
 
 	mounts.insert(mountId);
+	// A mount unlocked permanently during VIP must not be removed when VIP expires.
+	if (mountId >= 168 && mountId <= 170) {
+		setStorageValue(2000001000u + mountId, std::nullopt);
+	}
 	if (!isLoading()) {
 		sendScreenshotAndBannerUnlockedCosmetic(mount->name, mount->clientId, 3);
 	}

@@ -2967,6 +2967,47 @@ int luaPlayerSetPremiumEndsAt(lua_State* L)
 	return 1;
 }
 
+int luaPlayerGetVIPEndsAt(lua_State* L)
+{
+	const Player* player = getUserdata<const Player>(L, 1);
+	if (player) {
+		lua_pushinteger(L, player->getVIPEndsAt());
+	} else {
+		lua_pushnil(L);
+	}
+	return 1;
+}
+
+int luaPlayerSetVIPEndsAt(lua_State* L)
+{
+	Player* player = getUserdata<Player>(L, 1);
+	if (!player) {
+		lua_pushnil(L);
+		return 1;
+	}
+
+	const time_t timestamp = getInteger<time_t>(L, 2);
+	if (!IOLoginData::updateVIPTime(player->getAccount(), timestamp)) {
+		pushBoolean(L, false);
+		return 1;
+	}
+
+	player->setVIPTime(timestamp);
+	pushBoolean(L, true);
+	return 1;
+}
+
+int luaPlayerIsVIP(lua_State* L)
+{
+	const Player* player = getUserdata<const Player>(L, 1);
+	if (player) {
+		pushBoolean(L, player->isVIP());
+	} else {
+		lua_pushnil(L);
+	}
+	return 1;
+}
+
 int luaPlayerHasBlessing(lua_State* L)
 {
 	// player:hasBlessing(blessing)
@@ -5181,6 +5222,9 @@ void LuaScriptInterface::registerPlayer()
 
 	registerMethod("Player", "getPremiumEndsAt", luaPlayerGetPremiumEndsAt);
 	registerMethod("Player", "setPremiumEndsAt", luaPlayerSetPremiumEndsAt);
+	registerMethod("Player", "getVIPEndsAt", luaPlayerGetVIPEndsAt);
+	registerMethod("Player", "setVIPEndsAt", luaPlayerSetVIPEndsAt);
+	registerMethod("Player", "isVIP", luaPlayerIsVIP);
 
 	registerMethod("Player", "hasBlessing", luaPlayerHasBlessing);
 	registerMethod("Player", "addBlessing", luaPlayerAddBlessing);

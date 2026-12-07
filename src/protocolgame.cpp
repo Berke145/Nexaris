@@ -1855,10 +1855,10 @@ void ProtocolGame::parsePacketOnDispatcher(NetworkMessage_ptr& packet)
 			}
 			break;
 
-		case 0xCD:
-			if (isAstraClient || isFonticakClient) {
-				parseInspectionObject(msg);
-			}
+		case 0xCD: // Item inspection
+		case 0xE5: // Cyclopedia character pages
+		case 0x81: // Cyclopedia title selection
+			skipUnreadBytes(msg);
 			break;
 
 		case 0xD2:
@@ -1887,28 +1887,6 @@ void ProtocolGame::parsePacketOnDispatcher(NetworkMessage_ptr& packet)
 
 		case 0xE6:
 			parseBugReport(msg);
-			break;
-
-		case 0xE5: // Cyclopedia character info request
-			{
-				// Achievement requests are handled by the Lua PacketHandler. Rewind the
-				// payload after checking its type so the handler can read it normally.
-				const auto requestPosition = msg.getBufferPosition();
-				if (msg.getRemainingBufferLength() >= sizeof(uint32_t) + sizeof(uint8_t)) {
-					msg.get<uint32_t>();
-					const uint8_t infoType = msg.getByte();
-					msg.setBufferPosition(requestPosition - NetworkMessage::INITIAL_BUFFER_POSITION);
-					if (infoType == 5 || infoType == 11) {
-						handlePlayerNetworkMessage(recvbyte);
-						break;
-					}
-				}
-				parseCyclopediaCharacterInfo(msg);
-			}
-			break;
-
-		case 0x81: // Character title selection
-			handlePlayerNetworkMessage(recvbyte);
 			break;
 
 		case 0xE7: /* thank you / custom wheel gem action */
@@ -6674,7 +6652,7 @@ void ProtocolGame::sendBannerType(Banner_t bannerType)
 void ProtocolGame::sendScreenshotAndBannerUnlockedCosmetic(std::string_view skinName, uint16_t lookType,
                                                             uint8_t skinType)
 {
-	if (!isAstraClient || skinName.empty() || lookType == 0 || skinType > 3) {
+	if (!isAstraClient || skinName.empty() || lookType == 0 || skinType > 4) {
 		return;
 	}
 
@@ -6952,6 +6930,12 @@ void ProtocolGame::AddPlayerStats(NetworkMessage& msg)
 		msg.add<uint16_t>(player->getDisplayGrindingXpBoost());
 		msg.add<uint16_t>(player->getDisplayXpBoostPercent());
 		msg.add<uint16_t>(player->getStaminaXpBoost());
+		if (isAstraClient) {
+			const bool castBonus = player->getStorageValue(30030).value_or(-1) == 1 &&
+			                       player->getStorageValue(30031).value_or(-1) == -1;
+			msg.add<uint16_t>(castBonus ? 10 : 0);
+			msg.add<uint16_t>(player->isVIP() ? 10 : 0);
+		}
 	}
 
 	msg.add<uint32_t>(mana);
@@ -7316,6 +7300,7 @@ void ProtocolGame::sendFeatures(bool advertiseAstraItemState)
 		features[GameFeature::ExperienceBonus] = true;
 	}
 	if (isAstraClient) {
+		features[GameFeature::AstraExperienceBonusDetails] = true;
 		features[GameFeature::PlayerFamiliars] = true;
 		features[GameFeature::AstraCreatureIcons] = true;
 		features[GameFeature::AstraQuiverCountU16] = true;
